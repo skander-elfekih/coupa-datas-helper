@@ -11,45 +11,226 @@ function escapeHtml(str) {
 }
 
 const baseStyles = `
-  :root { color-scheme: light dark; }
-  body {
-    font-family: system-ui, sans-serif;
-    max-width: 1100px;
-    margin: 3rem auto;
-    padding: 0 1rem;
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-alt: #f0f1f4;
+    --border: #e1e3e8;
+    --text: #1a1d23;
+    --text-muted: #6b7280;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-tint: #eaf0fe;
+    --danger: #dc2626;
+    --radius: 10px;
+    --radius-sm: 7px;
+    --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 6px rgba(16, 24, 40, 0.06);
   }
-  body.narrow { max-width: 420px; }
-  .card { border: 1px solid #8884; border-radius: 8px; padding: 1.5rem; }
-  h1 { font-size: 1.25rem; margin-top: 0; }
-  h2 { font-size: 1rem; }
-  label { display: block; margin-bottom: 0.75rem; font-size: 0.9rem; }
-  input, textarea { display: block; width: 100%; padding: 0.5rem; margin-top: 0.25rem; box-sizing: border-box; font-family: inherit; }
-  textarea { font-family: ui-monospace, monospace; font-size: 0.85rem; resize: vertical; }
-  button { padding: 0.5rem 1rem; cursor: pointer; }
-  button.secondary { background: none; }
-  .error { color: #c0392b; }
-  .toolbar { display: flex; gap: 0.75rem; align-items: end; flex-wrap: wrap; margin-bottom: 1rem; }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1015;
+      --surface: #161920;
+      --surface-alt: #1d212b;
+      --border: #2a2f3a;
+      --text: #e7e9ee;
+      --text-muted: #8b93a3;
+      --accent: #5b8dfd;
+      --accent-hover: #7ea3fd;
+      --accent-tint: #1b2740;
+      --danger: #f87171;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 0 1.25rem 3rem;
+    line-height: 1.45;
+  }
+
+  h1, h2, h3 { font-weight: 600; letter-spacing: -0.01em; }
+  h1 { font-size: 1.15rem; margin: 0; }
+  h2 { font-size: 0.95rem; margin: 0 0 1rem; color: var(--text); }
+  .muted { color: var(--text-muted); font-weight: 400; }
+
+  a { color: var(--accent); }
+
+  label { display: block; margin-bottom: 0.9rem; font-size: 0.85rem; color: var(--text-muted); }
+  label > span.field-title { display: block; margin-bottom: 0.3rem; color: var(--text); font-weight: 500; }
+
+  input, textarea {
+    display: block;
+    width: 100%;
+    padding: 0.55rem 0.7rem;
+    margin-top: 0.3rem;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 0.9rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  input:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-tint);
+  }
+  textarea { font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size: 0.82rem; resize: vertical; }
+
+  button {
+    font-family: inherit;
+    font-size: 0.87rem;
+    font-weight: 500;
+    padding: 0.55rem 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+  }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+  .btn-ghost { background: var(--surface); border-color: var(--border); color: var(--text); }
+  .btn-ghost:hover:not(:disabled) { background: var(--surface-alt); }
+
+  .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.8rem; }
+
+  .error-text { color: var(--danger); font-size: 0.85rem; }
+
+  /* --- layout --- */
+  body.narrow { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+  .auth-card {
+    width: 100%;
+    max-width: 380px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 2rem;
+  }
+  .auth-card h1 { font-size: 1.3rem; margin-bottom: 1.5rem; }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.1rem 0;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .content { max-width: 1160px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 1.5rem;
+  }
+
+  .toolbar { display: flex; gap: 1rem; align-items: end; flex-wrap: wrap; margin-bottom: 1rem; }
   .toolbar label { margin-bottom: 0; }
   .toolbar input { width: 8rem; }
-  .row { display: flex; justify-content: space-between; align-items: center; }
-  .actions { display: flex; gap: 0.75rem; margin-bottom: 1rem; }
-  pre { background: #8881; padding: 1rem; border-radius: 6px; overflow: auto; max-height: 50vh; }
-  #status, #schemaStatus { font-size: 0.9rem; opacity: 0.8; margin-bottom: 0.5rem; }
-  details { margin-bottom: 1rem; }
-  summary { cursor: pointer; font-size: 0.9rem; }
 
-  #breadcrumb { font-size: 0.85rem; margin-bottom: 0.5rem; min-height: 1.2rem; }
-  #breadcrumb button.crumb { background: none; border: none; padding: 0; color: #2a67c8; cursor: pointer; text-decoration: underline; font-size: inherit; }
-  #breadcrumb button.crumb:last-child { color: inherit; text-decoration: none; cursor: default; font-weight: 600; }
-  #breadcrumb .sep { opacity: 0.5; margin: 0 0.35rem; }
+  .actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-top: 0.25rem; }
+  .actions-tight { margin-bottom: 1rem; }
 
-  #grid { overflow: auto; max-height: 55vh; border: 1px solid #8884; border-radius: 6px; margin-bottom: 1rem; }
-  #grid table { border-collapse: collapse; width: 100%; font-size: 0.85rem; }
-  #grid th, #grid td { border-bottom: 1px solid #8883; border-right: 1px solid #8882; padding: 0.4rem 0.6rem; text-align: left; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #grid thead th { position: sticky; top: 0; background: Canvas; }
-  #grid tbody tr:hover { background: #8881; }
-  #grid button.drill { background: none; border: none; padding: 0; color: #2a67c8; cursor: pointer; text-decoration: underline; font-size: inherit; }
-  #grid p.empty { padding: 1rem; opacity: 0.7; margin: 0; }
+  pre {
+    background: var(--surface-alt);
+    color: var(--text);
+    padding: 0.9rem 1rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    overflow: auto;
+    max-height: 50vh;
+    font-size: 0.8rem;
+    margin: 0;
+  }
+
+  #status, #schemaStatus { font-size: 0.85rem; color: var(--text-muted); margin: 0.75rem 0 0.5rem; min-height: 1.1rem; }
+
+  details { margin-top: 0.5rem; }
+  details + details { margin-top: 1rem; }
+  summary {
+    cursor: pointer;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    padding: 0.3rem 0;
+    user-select: none;
+  }
+  summary:hover { color: var(--text); }
+  details[open] summary { color: var(--text); margin-bottom: 0.5rem; }
+
+  hr.sep-line { border: none; border-top: 1px solid var(--border); margin: 1.25rem 0; }
+
+  /* --- breadcrumb --- */
+  #breadcrumb { font-size: 0.82rem; margin-bottom: 0.6rem; min-height: 1.4rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem; }
+  #breadcrumb button.crumb {
+    background: none;
+    border: none;
+    padding: 0.15rem 0.4rem;
+    margin: 0;
+    color: var(--accent);
+    cursor: pointer;
+    border-radius: 5px;
+    font-size: inherit;
+    font-weight: 500;
+  }
+  #breadcrumb button.crumb:hover { background: var(--accent-tint); }
+  #breadcrumb button.crumb:last-child { color: var(--text); font-weight: 600; cursor: default; background: none; }
+  #breadcrumb .sep { color: var(--text-muted); opacity: 0.6; font-size: 0.8rem; }
+
+  /* --- grid --- */
+  #grid { overflow: auto; max-height: 55vh; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  #grid table { border-collapse: collapse; width: 100%; font-size: 0.83rem; }
+  #grid th, #grid td {
+    border-bottom: 1px solid var(--border);
+    padding: 0.55rem 0.75rem;
+    text-align: left;
+    max-width: 24rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #grid th {
+    position: sticky;
+    top: 0;
+    background: var(--surface-alt);
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    z-index: 1;
+  }
+  #grid tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-alt) 45%, transparent); }
+  #grid tbody tr:hover { background: var(--accent-tint); }
+  #grid button.drill {
+    background: var(--accent-tint);
+    border: none;
+    padding: 0.2rem 0.55rem;
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 500;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  #grid button.drill:hover { background: var(--accent); color: #fff; }
+  #grid p.empty { padding: 1.25rem; color: var(--text-muted); margin: 0; font-size: 0.85rem; }
 `;
 
 export function loginPage({ error } = {}) {
@@ -62,17 +243,17 @@ export function loginPage({ error } = {}) {
 <style>${baseStyles}</style>
 </head>
 <body class="narrow">
-  <main class="card">
-    <h1>Connexion</h1>
-    ${error ? `<p class="error">${escapeHtml(error)}</p>` : ''}
+  <main class="auth-card">
+    <h1>Coupa Data Helper</h1>
+    ${error ? `<p class="error-text">${escapeHtml(error)}</p>` : ''}
     <form method="POST" action="/login">
-      <label>Utilisateur
+      <label><span class="field-title">Utilisateur</span>
         <input type="text" name="username" autocomplete="username" required autofocus>
       </label>
-      <label>Mot de passe
+      <label><span class="field-title">Mot de passe</span>
         <input type="password" name="password" autocomplete="current-password" required>
       </label>
-      <button type="submit">Se connecter</button>
+      <button class="btn-primary" type="submit" style="width: 100%;">Se connecter</button>
     </form>
   </main>
 </body>
@@ -93,51 +274,64 @@ export function appPage(coupaInstance) {
 <style>${baseStyles}</style>
 </head>
 <body>
-  <main class="card">
-    <div class="row">
-      <h1>Coupa — supplier_information</h1>
-      <form method="POST" action="/logout"><button type="submit">Se déconnecter</button></form>
-    </div>
-
-    <div class="toolbar">
-      <label>id min <input type="number" id="from" value="1" min="1"></label>
-      <label>id max <input type="number" id="to" value="1000" min="1"></label>
-      <label>taille de page <input type="number" id="limit" value="200" min="1" max="200"></label>
-    </div>
-
-    <label>Champs à récupérer (JSON, syntaxe "fields" de l'API Coupa)
-      <textarea id="fields" rows="4">${escapeHtml(JSON.stringify(DEFAULT_FIELDS, null, 2))}</textarea>
-    </label>
-
-    <label>URL d'appel (générée depuis les champs ci-dessus, modifiable directement)
-      <input type="text" id="callUrl">
-    </label>
-    <div class="actions">
-      <button id="resetUrlBtn" class="secondary" type="button">↻ Régénérer depuis les champs</button>
-    </div>
-
-    <details>
-      <summary>Découvrir les champs disponibles sur supplier_information</summary>
-      <div class="actions">
-        <button id="schemaBtn" class="secondary" type="button">Interroger le schéma Coupa</button>
+  <header class="topbar">
+    <div class="content" style="padding: 0; margin: 0; max-width: none;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h1>Coupa Data Helper <span class="muted">/ supplier_information</span></h1>
+        <form method="POST" action="/logout"><button class="btn-ghost btn-sm" type="submit">Se déconnecter</button></form>
       </div>
-      <p id="schemaStatus"></p>
-      <pre id="schemaResult"></pre>
-    </details>
-
-    <div class="actions">
-      <button id="fetchBtn" type="button">Appeler l'API</button>
-      <button id="prevBtn" class="secondary" type="button" disabled>&larr; Page précédente</button>
-      <button id="nextBtn" class="secondary" type="button" disabled>Page suivante &rarr;</button>
     </div>
+  </header>
 
-    <p id="status"></p>
-    <nav id="breadcrumb"></nav>
-    <div id="grid"></div>
-    <details>
-      <summary>JSON brut</summary>
-      <pre id="rawResult"></pre>
-    </details>
+  <main class="content">
+    <section class="panel">
+      <h2>Requête</h2>
+
+      <div class="toolbar">
+        <label><span class="field-title">id min</span><input type="number" id="from" value="1" min="1"></label>
+        <label><span class="field-title">id max</span><input type="number" id="to" value="1000" min="1"></label>
+        <label><span class="field-title">taille de page</span><input type="number" id="limit" value="200" min="1" max="200"></label>
+      </div>
+
+      <label><span class="field-title">Champs à récupérer (JSON, syntaxe "fields" de l'API Coupa)</span>
+        <textarea id="fields" rows="4">${escapeHtml(JSON.stringify(DEFAULT_FIELDS, null, 2))}</textarea>
+      </label>
+
+      <label><span class="field-title">URL d'appel (générée depuis les champs ci-dessus, modifiable directement)</span>
+        <input type="text" id="callUrl">
+      </label>
+      <div class="actions actions-tight">
+        <button id="resetUrlBtn" class="btn-ghost btn-sm" type="button">↻ Régénérer depuis les champs</button>
+      </div>
+
+      <details>
+        <summary>Découvrir les champs disponibles sur supplier_information</summary>
+        <div class="actions actions-tight">
+          <button id="schemaBtn" class="btn-ghost btn-sm" type="button">Interroger le schéma Coupa</button>
+        </div>
+        <p id="schemaStatus"></p>
+        <pre id="schemaResult"></pre>
+      </details>
+
+      <hr class="sep-line">
+
+      <div class="actions">
+        <button id="fetchBtn" class="btn-primary" type="button">Appeler l'API</button>
+        <button id="prevBtn" class="btn-ghost" type="button" disabled>&larr; Page précédente</button>
+        <button id="nextBtn" class="btn-ghost" type="button" disabled>Page suivante &rarr;</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Résultat</h2>
+      <p id="status"></p>
+      <nav id="breadcrumb"></nav>
+      <div id="grid"></div>
+      <details>
+        <summary>JSON brut</summary>
+        <pre id="rawResult"></pre>
+      </details>
+    </section>
   </main>
 
   <script>
