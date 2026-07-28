@@ -79,9 +79,28 @@ Ouvre un serveur local sur `http://localhost:3000` (port configurable via
 
 - `/login` : formulaire de connexion avec `WEBAPP_ADMIN_USER`/`WEBAPP_ADMIN_PWD`
 - une fois connecté (cookie de session en mémoire, 8h), la page affiche des
-  champs `id min` / `id max` / `taille de lot` et un bouton **Appeler l'API**
-  qui déclenche côté serveur le même appel que le CLI, et affiche le résultat
-  JSON à l'écran
+  champs `id min` / `id max` / `taille de page`, un champ **Champs à
+  récupérer** (JSON éditable, syntaxe `fields` de l'API Coupa — pré-rempli
+  avec la valeur par défaut mais modifiable librement) et un bouton
+  **Appeler l'API**
+- **Pagination** : chaque clic ne récupère qu'**une page** Coupa à la fois
+  (`limit`/`offset`, plafonné à 200 par Coupa), pas toute la plage `id
+  min`-`id max` d'un coup. Les boutons **Page précédente** / **Page
+  suivante** avancent/reculent d'une page ; "Page suivante" est désactivé
+  dès que la page reçue contient moins d'enregistrements que `taille de
+  page` (signe qu'il n'y en a plus après)
+- **Découvrir les champs disponibles** (repliable) : envoie une requête
+  `OPTIONS` authentifiée sur `/api/supplier_information` — Coupa y répond
+  avec une description de la ressource (champs/associations disponibles) que
+  vous pouvez copier dans le champ "Champs à récupérer" ci-dessus pour
+  élargir ce que vous récupérez
+- Le résultat s'affiche dans une **grille dynamique** : les colonnes sont
+  déduites à la volée des clés réellement présentes dans la réponse (donc
+  elles varient selon les `fields` demandés). Une cellule contenant un objet
+  ou un tableau imbriqué (ex. `supplier_information_addresses`) affiche un
+  bouton `▸` : cliquer dessus navigue dans cette sous-donnée avec sa propre
+  grille, et le fil d'Ariane en haut permet de remonter. Le JSON brut reste
+  disponible dans un panneau repliable.
 - `/logout` déconnecte
 
 Le navigateur ne voit jamais `COUPA_ADMIN_ID`/`COUPA_ADMIN_PWD` : seul le

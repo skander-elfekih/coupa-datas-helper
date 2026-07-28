@@ -1,6 +1,10 @@
-import { coupaRequest } from './coupaApiClient.js';
+import { coupaRequest, coupaDescribe } from './coupaApiClient.js';
 
 export const DEFAULT_FIELDS = ['id', { supplier_information_addresses: ['id', 'kind'] }];
+
+export function describeSupplierInformationFields(config) {
+  return coupaDescribe(config, '/api/supplier_information');
+}
 
 function buildSearchParams({ fields, idGte, idLte, offset, limit }) {
   const params = [['fields', JSON.stringify(fields)]];

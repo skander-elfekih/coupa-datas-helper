@@ -47,3 +47,28 @@ export async function coupaRequest(config, path, searchParams) {
 
   throw lastError;
 }
+
+// Coupa resources respond to HTTP OPTIONS with a description of the
+// available fields/associations for that object. Returned as raw text since
+// Coupa may answer with XML or JSON depending on the instance/Accept header.
+export async function coupaDescribe(config, path) {
+  const url = new URL(`https://${config.instance}${path}`);
+  const token = await getAccessToken(config);
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/json',
+  };
+  if (config.apiKey) {
+    headers['X-COUPA-API-KEY'] = config.apiKey;
+  }
+
+  const response = await fetch(url, { method: 'OPTIONS', headers });
+  const body = await response.text();
+
+  return {
+    status: response.status,
+    contentType: response.headers.get('content-type') || '',
+    body,
+  };
+}
