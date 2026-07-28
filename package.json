@@ -1,0 +1,17 @@
+{
+  "name": "coupa-datas-helper",
+  "version": "1.0.0",
+  "description": "CLI tool to query the Coupa API (supplier_information) using OAuth2 client-credentials authentication",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "coupa-helper": "./bin/cli.js"
+  },
+  "engines": {
+    "node": ">=20.6.0"
+  },
+  "scripts": {
+    "start": "node bin/cli.js"
+  },
+  "license": "UNLICENSED"
+}
