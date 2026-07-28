@@ -130,3 +130,8 @@ export const SUPPLIER_INFORMATION_FIELDS = [
   { name: 'supplier_information_risk_detail', description: 'Sub-object: risk custom fields' },
   { name: 'supplier_information_tax_detail', description: 'Sub-object: tax custom fields' },
 ];
+
+// name -> description, for labeling grid columns in the UI.
+export const FIELD_DESCRIPTIONS = Object.fromEntries(
+  SUPPLIER_INFORMATION_FIELDS.map((f) => [f.name, f.description])
+);

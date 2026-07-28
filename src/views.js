@@ -1,5 +1,21 @@
 import { DEFAULT_FIELDS, COUPA_MAX_PAGE_SIZE } from './supplierInformation.js';
-import { SUPPLIER_INFORMATION_FIELDS } from './supplierInformationFields.js';
+import { SUPPLIER_INFORMATION_FIELDS, FIELD_DESCRIPTIONS } from './supplierInformationFields.js';
+import { FIELD_ENUMS } from './supplierInformationEnums.js';
+
+const FILTER_OPERATORS = [
+  { value: '', label: 'égal à' },
+  { value: 'not_eq', label: 'différent de' },
+  { value: 'contains', label: 'contient' },
+  { value: 'starts_with', label: 'commence par' },
+  { value: 'ends_with', label: 'finit par' },
+  { value: 'gt', label: 'supérieur à' },
+  { value: 'gt_or_eq', label: 'supérieur ou égal à' },
+  { value: 'lt', label: 'inférieur à' },
+  { value: 'lt_or_eq', label: 'inférieur ou égal à' },
+  { value: 'blank', label: 'vide (valeur : true ou false)' },
+  { value: 'in', label: 'dans la liste (valeurs séparées par des virgules)' },
+  { value: 'not_in', label: 'hors de la liste (valeurs séparées par des virgules)' },
+];
 
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (ch) => ({
@@ -251,6 +267,23 @@ const baseStyles = `
   }
   .field-ref button.field-add:hover { background: var(--accent); color: #fff; }
   .field-ref-hint { font-size: 0.8rem; color: var(--text-muted); margin: 0 0 0.5rem; }
+
+  /* --- filter builder --- */
+  .filters-block { margin-bottom: 1rem; }
+  .filter-row { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+  .filter-row select, .filter-row input { width: auto; margin-top: 0; }
+  .filter-row .filter-field { flex: 1.2; }
+  .filter-row .filter-op { flex: 1.6; }
+  .filter-row .filter-value { flex: 1; }
+  .filter-remove {
+    background: none;
+    border: none;
+    color: var(--danger);
+    cursor: pointer;
+    font-size: 1.1rem;
+    line-height: 1;
+    padding: 0.3rem 0.5rem;
+  }
 `;
 
 export function loginPage({ error } = {}) {
@@ -313,6 +346,12 @@ export function appPage(coupaInstance) {
         <label><span class="field-title">taille de page</span><input type="number" id="limit" value="${COUPA_MAX_PAGE_SIZE}" min="1" max="${COUPA_MAX_PAGE_SIZE}"></label>
       </div>
 
+      <div class="filters-block">
+        <span class="field-title">Filtres avancés (combinés en ET)</span>
+        <div id="filterRows"></div>
+        <button id="addFilterBtn" class="btn-ghost btn-sm" type="button">+ Ajouter un filtre</button>
+      </div>
+
       <label><span class="field-title">Champs à récupérer (JSON, syntaxe "fields" de l'API Coupa)</span>
         <textarea id="fields" rows="4">${escapeHtml(JSON.stringify(DEFAULT_FIELDS, null, 2))}</textarea>
       </label>
@@ -367,6 +406,10 @@ export function appPage(coupaInstance) {
   <script>
     const COUPA_INSTANCE = ${instanceJson};
     const MAX_PAGE_SIZE = ${COUPA_MAX_PAGE_SIZE};
+    const FIELD_NAMES = ${JSON.stringify(SUPPLIER_INFORMATION_FIELDS.map((f) => f.name))};
+    const FIELD_LABELS = ${JSON.stringify(FIELD_DESCRIPTIONS)};
+    const FIELD_ENUMS = ${JSON.stringify(FIELD_ENUMS)};
+    const FILTER_OPERATORS = ${JSON.stringify(FILTER_OPERATORS)};
 
     const fetchBtn = document.getElementById('fetchBtn');
     const status = document.getElementById('status');
@@ -379,6 +422,51 @@ export function appPage(coupaInstance) {
     const fromInput = document.getElementById('from');
     const toInput = document.getElementById('to');
     const limitInput = document.getElementById('limit');
+    const filterRowsEl = document.getElementById('filterRows');
+    const addFilterBtn = document.getElementById('addFilterBtn');
+
+    // --- Filtres avancés : lignes champ + opérateur + valeur, combinées en
+    // ET dans l'URL d'appel (field[operator]=value, comme documenté par
+    // Coupa). Aucune ligne par défaut ; "id min"/"id max" couvrent déjà le
+    // cas le plus courant. ---
+    function fieldOptionsHtml() {
+      return FIELD_NAMES.map((n) => '<option value="' + n + '">' + n + '</option>').join('');
+    }
+    function operatorOptionsHtml() {
+      return FILTER_OPERATORS.map((o) => '<option value="' + o.value + '">' + o.label + '</option>').join('');
+    }
+
+    function createFilterRow() {
+      const row = document.createElement('div');
+      row.className = 'filter-row';
+      row.innerHTML =
+        '<select class="filter-field">' + fieldOptionsHtml() + '</select>' +
+        '<select class="filter-op">' + operatorOptionsHtml() + '</select>' +
+        '<input class="filter-value" type="text" placeholder="valeur">' +
+        '<button type="button" class="filter-remove" title="Retirer ce filtre">\\u00d7</button>';
+      return row;
+    }
+
+    addFilterBtn.addEventListener('click', () => {
+      filterRowsEl.appendChild(createFilterRow());
+    });
+    filterRowsEl.addEventListener('click', (event) => {
+      if (!event.target.classList.contains('filter-remove')) return;
+      event.target.closest('.filter-row').remove();
+      syncUrlFromFields(currentOffset || 0);
+    });
+    filterRowsEl.addEventListener('input', () => syncUrlFromFields(currentOffset || 0));
+    filterRowsEl.addEventListener('change', () => syncUrlFromFields(currentOffset || 0));
+
+    function collectFilters() {
+      return Array.from(filterRowsEl.querySelectorAll('.filter-row'))
+        .map((row) => ({
+          field: row.querySelector('.filter-field').value,
+          operator: row.querySelector('.filter-op').value,
+          value: row.querySelector('.filter-value').value,
+        }))
+        .filter((f) => f.field && f.value !== '');
+    }
 
     // --- URL d'appel : reflète en direct id min/max, taille de page et
     // fields tant que l'utilisateur ne l'a pas éditée à la main. Dès qu'il y
@@ -391,6 +479,10 @@ export function appPage(coupaInstance) {
       u.searchParams.set('fields', fieldsInput.value.trim());
       u.searchParams.set('id[gt_or_eq]', fromInput.value);
       u.searchParams.set('id[lt_or_eq]', toInput.value);
+      collectFilters().forEach(({ field, operator, value }) => {
+        const key = operator ? field + '[' + operator + ']' : field;
+        u.searchParams.append(key, value);
+      });
       u.searchParams.set('offset', String(offset));
       u.searchParams.set('limit', limitInput.value);
       return u.toString();
@@ -431,14 +523,38 @@ export function appPage(coupaInstance) {
     // réellement présentes dans les données reçues, et tout objet/tableau
     // imbriqué se navigue en cliquant dessus (empilé dans navStack). ---
     let navStack = [];
+    let currentRefs = {};
 
     function isPlainObject(v) {
       return v !== null && typeof v === 'object' && !Array.isArray(v);
     }
 
-    function formatPrimitive(value) {
+    function columnLabel(key) {
+      return FIELD_LABELS[key] || key;
+    }
+
+    const ISO_DATE_RE = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}/;
+
+    // Formats a leaf value for display. "key" (the field/column name, when
+    // known) drives the "user friendly" extras: booleans as Oui/Non, ISO
+    // dates in fr-FR local format, known static enums (diversities,
+    // inco_terms) decoded, and FK ids (commodity_id, currency_id...)
+    // resolved via currentRefs (filled server-side, see loadPage).
+    function formatPrimitive(value, key) {
       if (value === null || value === undefined) return '';
-      if (typeof value === 'boolean') return value ? 'vrai' : 'faux';
+      if (typeof value === 'boolean') return value ? 'Oui' : 'Non';
+
+      if (key && currentRefs[key] && Object.prototype.hasOwnProperty.call(currentRefs[key], value)) {
+        return currentRefs[key][value] + ' (' + value + ')';
+      }
+      if (key && FIELD_ENUMS[key] && Object.prototype.hasOwnProperty.call(FIELD_ENUMS[key], value)) {
+        return FIELD_ENUMS[key][value] + ' (' + value + ')';
+      }
+      if (typeof value === 'string' && ISO_DATE_RE.test(value)) {
+        const d = new Date(value);
+        if (!Number.isNaN(d.getTime())) return d.toLocaleString('fr-FR');
+      }
+
       return String(value);
     }
 
@@ -497,7 +613,8 @@ export function appPage(coupaInstance) {
       const headRow = document.createElement('tr');
       columns.forEach((col) => {
         const th = document.createElement('th');
-        th.textContent = col;
+        th.textContent = columnLabel(col);
+        th.title = col;
         headRow.appendChild(th);
       });
       thead.appendChild(headRow);
@@ -518,7 +635,7 @@ export function appPage(coupaInstance) {
             if (Array.isArray(value) || isPlainObject(value)) {
               td.appendChild(makeDrillButton('ligne ' + (rowIdx + 1) + ' \\u203a ' + col, value));
             } else {
-              const text = formatPrimitive(value);
+              const text = formatPrimitive(value, col);
               td.textContent = text;
               td.title = text;
             }
@@ -538,13 +655,14 @@ export function appPage(coupaInstance) {
       Object.entries(obj).forEach(([key, value]) => {
         const tr = document.createElement('tr');
         const th = document.createElement('td');
-        th.textContent = key;
+        th.textContent = columnLabel(key);
+        th.title = key;
         tr.appendChild(th);
         const td = document.createElement('td');
         if (Array.isArray(value) || isPlainObject(value)) {
           td.appendChild(makeDrillButton(key, value));
         } else {
-          const text = formatPrimitive(value);
+          const text = formatPrimitive(value, key);
           td.textContent = text;
           td.title = text;
         }
@@ -631,6 +749,7 @@ export function appPage(coupaInstance) {
 
         currentOffset = data.offset;
         currentHasMore = data.hasMore;
+        currentRefs = data.refs || {};
 
         status.textContent = data.count + ' enregistrement(s) (offset ' + data.offset + ').';
         rawResult.textContent = JSON.stringify(data.records, null, 2);

@@ -5,6 +5,7 @@ import { createSession, isValidSession, destroySession } from './session.js';
 import { loginPage, appPage } from './views.js';
 import { coupaRequest } from './coupaApiClient.js';
 import { COUPA_MAX_PAGE_SIZE } from './supplierInformation.js';
+import { resolveReferenceLabels } from './referenceLookup.js';
 
 const SESSION_COOKIE = 'coupa_helper_session';
 const MAX_LIMIT = COUPA_MAX_PAGE_SIZE;
@@ -114,12 +115,14 @@ export function createApp() {
         try {
           const data = await coupaRequest(coupaConfig, target.pathname, [...target.searchParams]);
           const isArray = Array.isArray(data);
+          const refs = await resolveReferenceLabels(coupaConfig, data);
           return sendJson(res, 200, {
             count: isArray ? data.length : 1,
             records: data,
             offset,
             limit,
             hasMore: isArray && data.length === limit,
+            refs,
           });
         } catch (err) {
           console.error(err);
