@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { writeFile } from 'node:fs/promises';
-import { loadConfig } from '../src/config.js';
+import { loadCoupaConfig } from '../src/config.js';
 import { fetchAllSupplierInformation, DEFAULT_FIELDS } from '../src/supplierInformation.js';
 
 function parseArgs(argv) {
@@ -65,7 +65,7 @@ async function main() {
     return;
   }
 
-  const config = loadConfig();
+  const config = loadCoupaConfig();
 
   console.error(
     `Fetching supplier_information ${args.from}..${args.to} from ${config.instance} (batch size ${args.batchSize})...`

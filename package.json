@@ -11,7 +11,8 @@
     "node": ">=20.6.0"
   },
   "scripts": {
-    "start": "node bin/cli.js"
+    "fetch": "node bin/cli.js",
+    "web": "node bin/web.js"
   },
   "license": "UNLICENSED"
 }
