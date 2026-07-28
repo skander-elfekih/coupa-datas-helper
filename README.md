@@ -7,6 +7,9 @@ secrets externalisés dans un fichier `.env` non versionné.
 Aucune dépendance npm : le script utilise `fetch` et
 `process.loadEnvFile()`, tous deux natifs à partir de Node 20.6+.
 
+Notes de référence sur l'API Coupa elle-même (pagination, opérateurs de
+filtre, syntaxe `fields`, etc., avec sources) : [docs/coupa-api-notes.md](docs/coupa-api-notes.md).
+
 ## 1. Créer le compte admin Coupa (client OAuth2)
 
 Dans Coupa (`Setup > Integrations > OAuth2/OpenID Connect Clients`), créez un
