@@ -87,15 +87,31 @@ Ouvre un serveur local sur `http://localhost:3000` (port configurable via
 Le navigateur ne voit jamais `COUPA_ADMIN_ID`/`COUPA_ADMIN_PWD` : seul le
 serveur Node les utilise pour obtenir le token OAuth2 et interroger Coupa.
 
-## Ne pas "déployer" cet outil comme un service
+## 5. Déploiement de la page web (Railway, etc.)
 
-C'est un script CLI à usage ponctuel, pas un serveur. Il n'y a volontairement
-aucun script `start` dans `package.json` : sur des plateformes comme Heroku,
-Vercel ou Azure App Service, un script `start` est auto-exécuté comme
-processus principal dès que l'app démarre, ce qui déclencherait un appel à
-l'API Coupa au boot avec les valeurs par défaut. Lancez-le uniquement à la
-demande, depuis un terminal, avec `node bin/cli.js ...` (ou
-`npm run fetch -- --from 1 --to 1000`).
+`npm start` lance `bin/web.js` — c'est le script que les plateformes comme
+Railway/Heroku exécutent automatiquement au démarrage du conteneur. Le CLI
+(`bin/cli.js`) n'est lui **jamais** lancé automatiquement : il n'a pas de
+script `start` et reste à usage ponctuel, depuis un terminal
+(`npm run fetch -- --from 1 --to 1000`).
+
+Pour déployer la page web sur Railway :
+
+1. Connectez le repo au projet Railway (Railpack détecte automatiquement un
+   projet Node via `package.json` et `npm start`).
+2. Dans les variables d'environnement du service Railway, définissez
+   **toutes** les variables listées à l'étape 2 (`COUPA_INSTANCE`,
+   `COUPA_ADMIN_ID`, `COUPA_ADMIN_PWD`, `COUPA_SCOPES`, `WEBAPP_ADMIN_USER`,
+   `WEBAPP_ADMIN_PWD`) — sans elles, le serveur refuse de démarrer et le
+   déploiement échoue immédiatement avec `Startup failed: Missing required
+   environment variable: ...` dans les logs. Ne mettez pas `PORT` : Railway
+   l'injecte automatiquement.
+3. Le serveur écoute sur `0.0.0.0` (pas seulement `localhost`), requis pour
+   être joignable depuis l'extérieur du conteneur.
+
+Si le déploiement échoue encore après ça, la vraie cause est dans les lignes
+de log juste avant `railpack process exited with an error` — regardez le
+message `Startup failed: ...` ou la stack trace associée.
 
 ## Structure
 

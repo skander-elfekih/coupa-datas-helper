@@ -12,9 +12,16 @@ function main() {
   const app = createApp();
   const { port } = loadWebConfig();
 
-  app.listen(port, () => {
-    console.log(`Coupa Data Helper web UI listening on http://localhost:${port}`);
+  // Bind 0.0.0.0: hosting platforms (Railway, etc.) route to the container
+  // over a network interface, not just localhost.
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`Coupa Data Helper web UI listening on port ${port}`);
   });
 }
 
-main();
+try {
+  main();
+} catch (err) {
+  console.error(`Startup failed: ${err.message}`);
+  process.exit(1);
+}
