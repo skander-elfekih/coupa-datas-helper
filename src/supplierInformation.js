@@ -1,10 +1,11 @@
-import { coupaRequest, coupaDescribe } from './coupaApiClient.js';
+import { coupaRequest } from './coupaApiClient.js';
 
 export const DEFAULT_FIELDS = ['id', { supplier_information_addresses: ['id', 'kind'] }];
 
-export function describeSupplierInformationFields(config) {
-  return coupaDescribe(config, '/api/supplier_information');
-}
+// Coupa caps every GET at 50 records per call regardless of what's asked
+// for: https://docs.coupa.com/en/developer-documentation/the-coupa-core-api/get-started-with-the-api/querying-options
+// ("We allow up to 50 records per API GET").
+export const COUPA_MAX_PAGE_SIZE = 50;
 
 function buildSearchParams({ fields, idGte, idLte, offset, limit }) {
   const params = [['fields', JSON.stringify(fields)]];
@@ -17,19 +18,21 @@ function buildSearchParams({ fields, idGte, idLte, offset, limit }) {
 
 export async function fetchSupplierInformationPage(
   config,
-  { fields = DEFAULT_FIELDS, idGte, idLte, offset = 0, limit = 200 } = {}
+  { fields = DEFAULT_FIELDS, idGte, idLte, offset = 0, limit = COUPA_MAX_PAGE_SIZE } = {}
 ) {
   const params = buildSearchParams({ fields, idGte, idLte, offset, limit });
   return coupaRequest(config, '/api/supplier_information', params);
 }
 
 // Fetches every supplier_information record with id in [idFrom, idTo].
-// Splits the range into batchSize-wide id chunks (matching Coupa's page size
-// cap) and, within each chunk, pages with offset/limit as a safety net in
-// case a single id range still yields more than batchSize records.
+// Splits the range into batchSize-wide id chunks and, within each chunk,
+// pages with offset/limit until a page comes back short of what was
+// requested — that's the real signal there's no more data, since we can't
+// assume Coupa honors the requested `limit` (it's documented to cap GETs at
+// 50 regardless).
 export async function fetchAllSupplierInformation(
   config,
-  { fields = DEFAULT_FIELDS, idFrom, idTo, batchSize = 200, onBatch } = {}
+  { fields = DEFAULT_FIELDS, idFrom, idTo, batchSize = COUPA_MAX_PAGE_SIZE, onBatch } = {}
 ) {
   const results = [];
 
@@ -52,8 +55,7 @@ export async function fetchAllSupplierInformation(
       results.push(...page);
       if (onBatch) onBatch(page, { batchStart, batchEnd, offset });
 
-      if (page.length < batchSize) break;
-      offset += batchSize;
+      offset += page.length;
     }
   }
 

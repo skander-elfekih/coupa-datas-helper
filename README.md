@@ -59,7 +59,8 @@ Options :
 - `--from <id>` / `--to <id>` : bornes (incluses) sur `id`, filtrées via
   `id[gt_or_eq]` / `id[lt_or_eq]` comme dans l'appel Coupa d'origine
 - `--batch-size <n>` : taille des tranches d'id / de pages interrogées
-  (défaut 200)
+  (défaut 50 — [Coupa plafonne toute requête GET à 50 enregistrements](https://docs.coupa.com/en/developer-documentation/the-coupa-core-api/get-started-with-the-api/querying-options),
+  peu importe la valeur demandée)
 - `--fields <json>` : personnalise le paramètre `fields` de l'API (défaut :
   `["id",{"supplier_information_addresses":["id","kind"]}]`)
 - `--output <file>` : écrit le résultat JSON dans un fichier plutôt que stdout
@@ -95,17 +96,20 @@ Ouvre un serveur local sur `http://localhost:3000` (port configurable via
   `COUPA_INSTANCE` avec les vraies credentials serveur, donc éditer l'URL ne
   permet pas de rediriger l'appel ailleurs
 - **Pagination** : chaque clic ne récupère qu'**une page** Coupa à la fois
-  (`limit`/`offset` dans l'URL d'appel, plafonné à 200 par Coupa), pas toute
-  la plage `id min`-`id max` d'un coup. Les boutons **Page précédente** /
+  (`limit`/`offset` dans l'URL d'appel, plafonné à **50** — Coupa ignore
+  toute valeur de `limit` supérieure et ne renvoie jamais plus de 50
+  enregistrements par appel GET, quoi que vous demandiez), pas toute la
+  plage `id min`-`id max` d'un coup. Les boutons **Page précédente** /
   **Page suivante** avancent/reculent d'une page en ajustant `offset` (y
   compris dans une URL éditée à la main) ; "Page suivante" est désactivé dès
   que la page reçue contient moins d'enregistrements que `taille de page`
   (signe qu'il n'y en a plus après)
-- **Découvrir les champs disponibles** (repliable) : envoie une requête
-  `OPTIONS` authentifiée sur `/api/supplier_information` — Coupa y répond
-  avec une description de la ressource (champs/associations disponibles) que
-  vous pouvez copier dans le champ "Champs à récupérer" ci-dessus pour
-  élargir ce que vous récupérez
+- **Champs disponibles sur supplier_information** (repliable) : liste
+  statique d'une centaine de champs, transcrite de la
+  [documentation officielle Coupa](https://docs.coupa.com/en/developer-documentation/the-coupa-core-api/resources/reference-data-resources/supplier-information-api-supplier_information)
+  (`src/supplierInformationFields.js`). Cliquer un champ l'ajoute au JSON du
+  champ "Champs à récupérer" ci-dessus. Les champs personnalisés propres à
+  votre instance n'y figurent pas — vérifiez la doc si besoin
 - Le résultat s'affiche dans une **grille dynamique** : les colonnes sont
   déduites à la volée des clés réellement présentes dans la réponse (donc
   elles varient selon les `fields` demandés). Une cellule contenant un objet
@@ -153,11 +157,12 @@ src/config.js                 Chargement/validation des variables d'env
 src/authClient.js              Récupération + cache du token OAuth2
 src/coupaApiClient.js          Appel HTTP générique avec retry
 src/supplierInformation.js     Construction des requêtes + pagination
+src/supplierInformationFields.js  Référence statique des champs (doc Coupa)
 src/webServer.js               Routes HTTP (login/logout/page/API)
 src/session.js                 Sessions en mémoire (cookie HttpOnly)
 src/authGate.js                Vérification des identifiants de la page web
 src/views.js                   Pages HTML (login, page principale)
-src/supplierInformation.test.js  Test (mock de fetch, aucun appel réseau)
+src/supplierInformation.test.js  Tests (mock de fetch, aucun appel réseau)
 ```
 
 ## Tests

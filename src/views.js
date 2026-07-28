@@ -1,4 +1,5 @@
-import { DEFAULT_FIELDS } from './supplierInformation.js';
+import { DEFAULT_FIELDS, COUPA_MAX_PAGE_SIZE } from './supplierInformation.js';
+import { SUPPLIER_INFORMATION_FIELDS } from './supplierInformationFields.js';
 
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (ch) => ({
@@ -160,7 +161,7 @@ const baseStyles = `
     margin: 0;
   }
 
-  #status, #schemaStatus { font-size: 0.85rem; color: var(--text-muted); margin: 0.75rem 0 0.5rem; min-height: 1.1rem; }
+  #status { font-size: 0.85rem; color: var(--text-muted); margin: 0.75rem 0 0.5rem; min-height: 1.1rem; }
 
   details { margin-top: 0.5rem; }
   details + details { margin-top: 1rem; }
@@ -231,6 +232,25 @@ const baseStyles = `
   }
   #grid button.drill:hover { background: var(--accent); color: #fff; }
   #grid p.empty { padding: 1.25rem; color: var(--text-muted); margin: 0; font-size: 0.85rem; }
+
+  /* --- field reference --- */
+  .field-ref { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 0.5rem; }
+  .field-ref table { border-collapse: collapse; width: 100%; font-size: 0.8rem; }
+  .field-ref th, .field-ref td { padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); text-align: left; }
+  .field-ref thead th { position: sticky; top: 0; background: var(--surface-alt); color: var(--text-muted); }
+  .field-ref button.field-add {
+    background: var(--accent-tint);
+    border: none;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    white-space: nowrap;
+  }
+  .field-ref button.field-add:hover { background: var(--accent); color: #fff; }
+  .field-ref-hint { font-size: 0.8rem; color: var(--text-muted); margin: 0 0 0.5rem; }
 `;
 
 export function loginPage({ error } = {}) {
@@ -290,7 +310,7 @@ export function appPage(coupaInstance) {
       <div class="toolbar">
         <label><span class="field-title">id min</span><input type="number" id="from" value="1" min="1"></label>
         <label><span class="field-title">id max</span><input type="number" id="to" value="1000" min="1"></label>
-        <label><span class="field-title">taille de page</span><input type="number" id="limit" value="200" min="1" max="200"></label>
+        <label><span class="field-title">taille de page</span><input type="number" id="limit" value="${COUPA_MAX_PAGE_SIZE}" min="1" max="${COUPA_MAX_PAGE_SIZE}"></label>
       </div>
 
       <label><span class="field-title">Champs à récupérer (JSON, syntaxe "fields" de l'API Coupa)</span>
@@ -305,12 +325,22 @@ export function appPage(coupaInstance) {
       </div>
 
       <details>
-        <summary>Découvrir les champs disponibles sur supplier_information</summary>
-        <div class="actions actions-tight">
-          <button id="schemaBtn" class="btn-ghost btn-sm" type="button">Interroger le schéma Coupa</button>
+        <summary>Champs disponibles sur supplier_information (${SUPPLIER_INFORMATION_FIELDS.length})</summary>
+        <p class="field-ref-hint">
+          Référence statique tirée de la
+          <a href="https://docs.coupa.com/en/developer-documentation/the-coupa-core-api/resources/reference-data-resources/supplier-information-api-supplier_information" target="_blank" rel="noopener">documentation officielle Coupa ↗</a>
+          — les champs personnalisés propres à votre instance n'y figurent pas. Cliquez un champ pour l'ajouter au JSON ci-dessus.
+        </p>
+        <div id="fieldRef" class="field-ref">
+          <table>
+            <thead><tr><th>Champ</th><th>Description</th></tr></thead>
+            <tbody>
+              ${SUPPLIER_INFORMATION_FIELDS.map(
+                (f) => `<tr><td><button type="button" class="field-add" data-field="${escapeHtml(f.name)}">+ ${escapeHtml(f.name)}</button></td><td>${escapeHtml(f.description)}</td></tr>`
+              ).join('')}
+            </tbody>
+          </table>
         </div>
-        <p id="schemaStatus"></p>
-        <pre id="schemaResult"></pre>
       </details>
 
       <hr class="sep-line">
@@ -336,6 +366,7 @@ export function appPage(coupaInstance) {
 
   <script>
     const COUPA_INSTANCE = ${instanceJson};
+    const MAX_PAGE_SIZE = ${COUPA_MAX_PAGE_SIZE};
 
     const fetchBtn = document.getElementById('fetchBtn');
     const status = document.getElementById('status');
@@ -617,40 +648,37 @@ export function appPage(coupaInstance) {
 
     fetchBtn.addEventListener('click', () => loadPage(0));
     prevBtn.addEventListener('click', () => {
-      const limit = Number(limitInput.value) || 200;
+      const limit = Number(limitInput.value) || MAX_PAGE_SIZE;
       loadPage(Math.max(0, currentOffset - limit));
     });
     nextBtn.addEventListener('click', () => {
-      const limit = Number(limitInput.value) || 200;
+      const limit = Number(limitInput.value) || MAX_PAGE_SIZE;
       loadPage(currentOffset + limit);
     });
 
     syncUrlFromFields(0);
 
-    const schemaBtn = document.getElementById('schemaBtn');
-    const schemaStatus = document.getElementById('schemaStatus');
-    const schemaResult = document.getElementById('schemaResult');
+    // --- Référence de champs : clic sur "+ nom_du_champ" ajoute ce nom au
+    // tableau JSON du champ "fields" ci-dessus (no-op si le JSON actuel
+    // n'est pas un tableau, ou si le champ y figure déjà). ---
+    const fieldRefEl = document.getElementById('fieldRef');
+    fieldRefEl.addEventListener('click', (event) => {
+      const btn = event.target.closest('.field-add');
+      if (!btn) return;
 
-    schemaBtn.addEventListener('click', async () => {
-      schemaBtn.disabled = true;
-      schemaStatus.textContent = 'Interrogation du schéma...';
-      schemaResult.textContent = '';
-
+      let current;
       try {
-        const res = await fetch('/api/supplier-information/schema');
-        const data = await res.json();
+        current = JSON.parse(fieldsInput.value);
+      } catch {
+        return;
+      }
+      if (!Array.isArray(current)) return;
 
-        if (!res.ok) {
-          throw new Error(data.error || ('Erreur HTTP ' + res.status));
-        }
-
-        schemaStatus.textContent = 'Réponse Coupa (HTTP ' + data.status + ', ' + (data.contentType || 'type inconnu') + ') :';
-        schemaResult.textContent = data.body;
-      } catch (err) {
-        schemaStatus.textContent = '';
-        schemaResult.textContent = 'Erreur : ' + err.message;
-      } finally {
-        schemaBtn.disabled = false;
+      const name = btn.dataset.field;
+      if (!current.includes(name)) {
+        current.push(name);
+        fieldsInput.value = JSON.stringify(current, null, 2);
+        syncUrlFromFields(currentOffset || 0);
       }
     });
   </script>

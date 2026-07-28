@@ -4,7 +4,7 @@ import { loadCoupaConfig } from '../src/config.js';
 import { fetchAllSupplierInformation, DEFAULT_FIELDS } from '../src/supplierInformation.js';
 
 function parseArgs(argv) {
-  const args = { from: 1, to: 1000, batchSize: 200, output: null, fields: null, help: false };
+  const args = { from: 1, to: 1000, batchSize: 50, output: null, fields: null, help: false };
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -41,7 +41,8 @@ function printHelp() {
 
   --from <id>         Lower supplier_information id bound (inclusive). Default: 1
   --to <id>           Upper supplier_information id bound (inclusive). Default: 1000
-  --batch-size <n>    Records per API call / id-range chunk size. Default: 200
+  --batch-size <n>    Records per API call / id-range chunk size. Coupa caps
+                       this at 50 regardless of what's requested. Default: 50
   --fields <json>     JSON for the Coupa "fields" query param. Default:
                        ${JSON.stringify(DEFAULT_FIELDS)}
   --output <file>     Write results as JSON to this file instead of stdout

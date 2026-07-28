@@ -4,10 +4,10 @@ import { verifyCredentials } from './authGate.js';
 import { createSession, isValidSession, destroySession } from './session.js';
 import { loginPage, appPage } from './views.js';
 import { coupaRequest } from './coupaApiClient.js';
-import { describeSupplierInformationFields } from './supplierInformation.js';
+import { COUPA_MAX_PAGE_SIZE } from './supplierInformation.js';
 
 const SESSION_COOKIE = 'coupa_helper_session';
-const MAX_LIMIT = 200; // Coupa's page size cap
+const MAX_LIMIT = COUPA_MAX_PAGE_SIZE;
 
 function parseCookies(header = '') {
   const cookies = {};
@@ -78,19 +78,6 @@ export function createApp() {
 
       const authenticated = isValidSession(sessionTokenOf(req));
 
-      if (url.pathname === '/api/supplier-information/schema') {
-        if (req.method !== 'GET') return sendJson(res, 405, { error: 'Méthode non supportée.' });
-        if (!authenticated) return sendJson(res, 401, { error: 'Non authentifié.' });
-
-        try {
-          const schema = await describeSupplierInformationFields(coupaConfig);
-          return sendJson(res, 200, schema);
-        } catch (err) {
-          console.error(err);
-          return sendJson(res, 502, { error: err.message });
-        }
-      }
-
       if (url.pathname === '/api/supplier-information') {
         if (req.method !== 'GET') return sendJson(res, 405, { error: 'Méthode non supportée.' });
         if (!authenticated) return sendJson(res, 401, { error: 'Non authentifié.' });
@@ -114,7 +101,7 @@ export function createApp() {
           return sendJson(res, 400, { error: "Le chemin de l'URL doit commencer par /api/." });
         }
 
-        const limit = Number(target.searchParams.get('limit') ?? 200);
+        const limit = Number(target.searchParams.get('limit') ?? COUPA_MAX_PAGE_SIZE);
         const offset = Number(target.searchParams.get('offset') ?? 0);
 
         if (!Number.isFinite(limit) || limit < 1 || limit > MAX_LIMIT) {
