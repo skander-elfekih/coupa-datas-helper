@@ -86,11 +86,37 @@ Ouvre un serveur local sur `http://localhost:3000` (port configurable via
   un menu central listant les ressources Coupa disponibles dans l'outil.
   Une seule entrée pour l'instant : **Supplier Information**, qui mène à
   `/supplier-information`
-- sur `/supplier-information`, la page affiche des
-  champs `id min` / `id max` / `taille de page`, un champ **Champs à
-  récupérer** (JSON éditable, syntaxe `fields` de l'API Coupa — pré-rempli
-  avec la valeur par défaut mais modifiable librement) et un bouton
-  **Appeler l'API**
+
+### 4.1 Recherche simple (`/supplier-information`)
+
+Pensée pour un utilisateur non technique : pas de JSON, pas d'URL, pas
+d'opérateurs, pas d'ID à connaître.
+
+- 4 champs en langage clair : **Nom** (recherche partielle), **Numéro
+  fournisseur** (recherche partielle), **Région** (menu déroulant : Amériques,
+  EMEA, APAC, Japon) et **Type d'organisation** (menu déroulant : Société,
+  Particulier, Partenariat...) — les libellés sont traduits, les valeurs
+  envoyées à Coupa restent celles documentées (`AMER`, `Corporation`...)
+- Colonnes fixes et pertinentes : identifiant, nom, numéro, statut, région,
+  type d'organisation, site web, secteur d'activité, **acheteur** (résolu en
+  nom grâce à `src/referenceLookup.js`, pas juste un ID)
+  — voir `SIMPLE_DEFAULT_FIELDS` / `SIMPLE_FIELD_LABELS_FR` dans `src/views.js`
+- Une recherche se lance au chargement de la page (liste des 50 premiers
+  fournisseurs par défaut) et à chaque clic sur **Rechercher** ou touche
+  Entrée dans un champ texte
+- **‹ Précédent** / **Suivant ›** pour parcourir les résultats par page de
+  50 (le plafond Coupa), sans jamais afficher de numéro d'offset
+- Lien discret **Mode avancé →** vers `/supplier-information/advanced` pour
+  qui a besoin de plus de contrôle
+
+### 4.2 Mode avancé (`/supplier-information/advanced`)
+
+L'outil technique complet, pour un utilisateur à l'aise avec l'API : des
+champs `id min` / `id max` / `taille de page`, un champ **Champs à
+récupérer** (JSON éditable, syntaxe `fields` de l'API Coupa — pré-rempli
+avec la valeur par défaut mais modifiable librement) et un bouton
+**Appeler l'API**
+
 - **URL d'appel visible et modifiable** : un champ affiche l'URL Coupa
   complète qui sera appelée (`https://<instance>/api/supplier_information?
   fields=...&id[gt_or_eq]=...`), reconstruite en direct à partir des champs
@@ -131,8 +157,10 @@ Ouvre un serveur local sur `http://localhost:3000` (port configurable via
   grille, et le fil d'Ariane en haut permet de remonter. Le JSON brut reste
   disponible dans un panneau repliable.
 - **Valeurs formatées pour la lecture** : booléens en Oui/Non, dates ISO en
-  format local (`fr-FR`), codes de diversité fournisseur et Incoterms
-  décodés (`src/supplierInformationEnums.js`)
+  format local (`fr-FR`), codes de diversité fournisseur, Incoterms, région
+  et type d'organisation décodés (`src/supplierInformationEnums.js`) — ce
+  formatage et la résolution d'ID ci-dessous s'appliquent aussi à la
+  recherche simple, puisque les deux pages passent par le même endpoint
 - **ID de référence résolus automatiquement** : `commodity_id`,
   `currency_id`, `buyer_id`/`user_id`/`created_by`/`updated_by`,
   `payment_term_id`/`payment_terms_id`, `shipping_term_id` sont affichés

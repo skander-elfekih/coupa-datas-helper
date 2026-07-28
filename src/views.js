@@ -1,6 +1,37 @@
 import { DEFAULT_FIELDS, COUPA_MAX_PAGE_SIZE } from './supplierInformation.js';
 import { SUPPLIER_INFORMATION_FIELDS, FIELD_DESCRIPTIONS } from './supplierInformationFields.js';
-import { FIELD_ENUMS } from './supplierInformationEnums.js';
+import { FIELD_ENUMS, SUPPLIER_REGIONS, ORGANIZATION_TYPES } from './supplierInformationEnums.js';
+
+// Curated field set for the non-technical search page — common, meaningful
+// supplier attributes. buyer_id gets resolved to a name automatically (see
+// src/referenceLookup.js), which is exactly the kind of thing a
+// non-technical user needs (a name, not an internal id).
+const SIMPLE_DEFAULT_FIELDS = [
+  'id',
+  'name',
+  'supplier_number',
+  'status',
+  'supplier_region',
+  'organization_type',
+  'website',
+  'industry',
+  'buyer_id',
+];
+
+// French labels for just this curated set — worth the manual translation
+// for the primary non-technical screen. The advanced/expert page keeps
+// Coupa's own (English) field descriptions instead, see FIELD_DESCRIPTIONS.
+const SIMPLE_FIELD_LABELS_FR = {
+  id: 'Identifiant',
+  name: 'Nom',
+  supplier_number: 'Numéro fournisseur',
+  status: 'Statut',
+  supplier_region: 'Région',
+  organization_type: "Type d'organisation",
+  website: 'Site web',
+  industry: "Secteur d'activité",
+  buyer_id: 'Acheteur',
+};
 
 const FILTER_OPERATORS = [
   { value: '', label: 'égal à' },
@@ -365,6 +396,235 @@ export function homePage() {
 </html>`;
 }
 
+// Non-technical search screen: plain-language filters, curated columns,
+// no JSON/URL/operators in sight. This is what "/supplier-information"
+// serves; the JSON/URL/filter-builder tool lives at
+// "/supplier-information/advanced" for power users.
+export function simpleSupplierPage(coupaInstance) {
+  const instanceJson = JSON.stringify(coupaInstance).replace(/</g, '\\u003c');
+  const fieldLabelsJson = JSON.stringify(SIMPLE_FIELD_LABELS_FR);
+  const fieldEnumsJson = JSON.stringify(FIELD_ENUMS);
+  const defaultFieldsJson = JSON.stringify(SIMPLE_DEFAULT_FIELDS);
+
+  const regionOptions = Object.entries(SUPPLIER_REGIONS)
+    .map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`)
+    .join('');
+  const orgTypeOptions = Object.entries(ORGANIZATION_TYPES)
+    .map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`)
+    .join('');
+
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Coupa Data Helper — Fournisseurs</title>
+<style>${baseStyles}</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="content" style="padding: 0; margin: 0; max-width: none;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h1><a href="/" class="back-link">&larr; Accueil</a>Rechercher un fournisseur</h1>
+        <form method="POST" action="/logout"><button class="btn-ghost btn-sm" type="submit">Se déconnecter</button></form>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+    <section class="panel">
+      <div class="toolbar">
+        <label><span class="field-title">Nom</span><input type="text" id="qName" placeholder="ex. Acme"></label>
+        <label><span class="field-title">Numéro fournisseur</span><input type="text" id="qNumber" placeholder="ex. SUP-0001"></label>
+        <label><span class="field-title">Région</span>
+          <select id="qRegion"><option value="">Toutes</option>${regionOptions}</select>
+        </label>
+        <label><span class="field-title">Type d'organisation</span>
+          <select id="qOrgType"><option value="">Tous</option>${orgTypeOptions}</select>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button id="searchBtn" class="btn-primary" type="button">Rechercher</button>
+        <button id="prevBtn" class="btn-ghost" type="button" disabled>&lsaquo; Précédent</button>
+        <button id="nextBtn" class="btn-ghost" type="button" disabled>Suivant &rsaquo;</button>
+      </div>
+
+      <p id="status"></p>
+      <div id="grid"></div>
+
+      <p class="field-ref-hint" style="margin-top: 1rem;">
+        Besoin de plus de contrôle (autres champs, filtres avancés) ?
+        <a href="/supplier-information/advanced">Mode avancé →</a>
+      </p>
+    </section>
+  </main>
+
+  <script>
+    const COUPA_INSTANCE = ${instanceJson};
+    const PAGE_SIZE = ${COUPA_MAX_PAGE_SIZE};
+    const DEFAULT_FIELDS = ${defaultFieldsJson};
+    const FIELD_LABELS = ${fieldLabelsJson};
+    const FIELD_ENUMS = ${fieldEnumsJson};
+
+    const status = document.getElementById('status');
+    const gridEl = document.getElementById('grid');
+    const searchBtn = document.getElementById('searchBtn');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const qName = document.getElementById('qName');
+    const qNumber = document.getElementById('qNumber');
+    const qRegion = document.getElementById('qRegion');
+    const qOrgType = document.getElementById('qOrgType');
+
+    let currentOffset = 0;
+    let currentHasMore = false;
+    let currentRefs = {};
+
+    function isPlainObject(v) {
+      return v !== null && typeof v === 'object' && !Array.isArray(v);
+    }
+
+    function columnLabel(key) {
+      return FIELD_LABELS[key] || key;
+    }
+
+    const ISO_DATE_RE = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}/;
+
+    function formatPrimitive(value, key) {
+      if (value === null || value === undefined) return '';
+      if (typeof value === 'boolean') return value ? 'Oui' : 'Non';
+
+      if (key && currentRefs[key] && Object.prototype.hasOwnProperty.call(currentRefs[key], value)) {
+        return currentRefs[key][value] + ' (' + value + ')';
+      }
+      if (key && FIELD_ENUMS[key] && Object.prototype.hasOwnProperty.call(FIELD_ENUMS[key], value)) {
+        return FIELD_ENUMS[key][value] + ' (' + value + ')';
+      }
+      if (typeof value === 'string' && ISO_DATE_RE.test(value)) {
+        const d = new Date(value);
+        if (!Number.isNaN(d.getTime())) return d.toLocaleString('fr-FR');
+      }
+
+      return String(value);
+    }
+
+    function renderTable(records) {
+      gridEl.innerHTML = '';
+
+      if (!Array.isArray(records) || records.length === 0) {
+        const p = document.createElement('p');
+        p.className = 'empty';
+        p.textContent = 'Aucun fournisseur trouvé.';
+        gridEl.appendChild(p);
+        return;
+      }
+
+      const columns = [];
+      records.forEach((r) => {
+        if (isPlainObject(r)) {
+          Object.keys(r).forEach((k) => { if (!columns.includes(k)) columns.push(k); });
+        }
+      });
+
+      const table = document.createElement('table');
+      const thead = document.createElement('thead');
+      const headRow = document.createElement('tr');
+      columns.forEach((col) => {
+        const th = document.createElement('th');
+        th.textContent = columnLabel(col);
+        th.title = col;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      records.forEach((record) => {
+        const tr = document.createElement('tr');
+        columns.forEach((col) => {
+          const td = document.createElement('td');
+          const value = isPlainObject(record) ? record[col] : undefined;
+          const text = isPlainObject(value) || Array.isArray(value) ? '(objet)' : formatPrimitive(value, col);
+          td.textContent = text;
+          td.title = text;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      gridEl.appendChild(table);
+    }
+
+    function buildUrl(offset) {
+      const u = new URL('https://' + COUPA_INSTANCE + '/api/supplier_information');
+      u.searchParams.set('fields', JSON.stringify(DEFAULT_FIELDS));
+
+      const name = qName.value.trim();
+      const number = qNumber.value.trim();
+      const region = qRegion.value;
+      const orgType = qOrgType.value;
+
+      if (name) u.searchParams.set('name[contains]', name);
+      if (number) u.searchParams.set('supplier_number[contains]', number);
+      if (region) u.searchParams.set('supplier_region', region);
+      if (orgType) u.searchParams.set('organization_type', orgType);
+
+      u.searchParams.set('offset', String(offset));
+      u.searchParams.set('limit', String(PAGE_SIZE));
+      return u.toString();
+    }
+
+    async function search(offset) {
+      searchBtn.disabled = true;
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+      status.textContent = 'Recherche en cours...';
+      gridEl.innerHTML = '';
+
+      try {
+        const url = buildUrl(offset);
+        const res = await fetch('/api/supplier-information?url=' + encodeURIComponent(url));
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || ('Erreur HTTP ' + res.status));
+        }
+
+        currentOffset = data.offset;
+        currentHasMore = data.hasMore;
+        currentRefs = data.refs || {};
+
+        status.textContent = data.count + ' fournisseur(s) trouvé(s).';
+        renderTable(data.records);
+      } catch (err) {
+        status.textContent = '';
+        const p = document.createElement('p');
+        p.className = 'empty';
+        p.textContent = 'Erreur : ' + err.message;
+        gridEl.appendChild(p);
+      } finally {
+        searchBtn.disabled = false;
+        prevBtn.disabled = currentOffset <= 0;
+        nextBtn.disabled = !currentHasMore;
+      }
+    }
+
+    searchBtn.addEventListener('click', () => search(0));
+    prevBtn.addEventListener('click', () => search(Math.max(0, currentOffset - PAGE_SIZE)));
+    nextBtn.addEventListener('click', () => search(currentOffset + PAGE_SIZE));
+    [qName, qNumber].forEach((el) => {
+      el.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') search(0);
+      });
+    });
+
+    search(0);
+  </script>
+</body>
+</html>`;
+}
+
 export function appPage(coupaInstance) {
   // Safe to embed: JSON.stringify of a plain hostname, guarded against a
   // (very unlikely) "</script" sequence closing the tag early.
@@ -382,7 +642,11 @@ export function appPage(coupaInstance) {
   <header class="topbar">
     <div class="content" style="padding: 0; margin: 0; max-width: none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h1><a href="/" class="back-link">&larr; Accueil</a>Coupa Data Helper <span class="muted">/ supplier_information</span></h1>
+        <h1>
+          <a href="/" class="back-link">&larr; Accueil</a>
+          <a href="/supplier-information" class="back-link">Recherche simple</a>
+          supplier_information <span class="muted">— mode avancé</span>
+        </h1>
         <form method="POST" action="/logout"><button class="btn-ghost btn-sm" type="submit">Se déconnecter</button></form>
       </div>
     </div>

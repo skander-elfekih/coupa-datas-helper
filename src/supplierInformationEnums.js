@@ -57,9 +57,30 @@ export const INCOTERMS = {
   DPU: 'Delivered at Place Unloaded',
 };
 
+// supplier_region's allowable values, confirmed on the supplier_information
+// doc page: AMER, EMEA, APAC, Japan.
+export const SUPPLIER_REGIONS = {
+  AMER: 'Amériques',
+  EMEA: 'Europe, Moyen-Orient, Afrique',
+  APAC: 'Asie-Pacifique',
+  Japan: 'Japon',
+};
+
+// organization_type's allowable values, confirmed on the same doc page.
+export const ORGANIZATION_TYPES = {
+  Corporation: 'Société',
+  'Foreign Corporation': 'Société étrangère',
+  Individual: 'Particulier',
+  'Foreign Individual': 'Particulier étranger',
+  Partnership: 'Partenariat',
+  'Foreign Partnership': 'Partenariat étranger',
+};
+
 // Keyed by supplier_information field name, for a generic
 // "field name -> code -> label" lookup client-side.
 export const FIELD_ENUMS = {
   diversities: DIVERSITY_MARKER_CODES,
   inco_terms: INCOTERMS,
+  supplier_region: SUPPLIER_REGIONS,
+  organization_type: ORGANIZATION_TYPES,
 };
