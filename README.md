@@ -82,7 +82,11 @@ Ouvre un serveur local sur `http://localhost:3000` (port configurable via
 `PORT`) :
 
 - `/login` : formulaire de connexion avec `WEBAPP_ADMIN_USER`/`WEBAPP_ADMIN_PWD`
-- une fois connecté (cookie de session en mémoire, 8h), la page affiche des
+- une fois connecté (cookie de session en mémoire, 8h), atterrit sur `/` :
+  un menu central listant les ressources Coupa disponibles dans l'outil.
+  Une seule entrée pour l'instant : **Supplier Information**, qui mène à
+  `/supplier-information`
+- sur `/supplier-information`, la page affiche des
   champs `id min` / `id max` / `taille de page`, un champ **Champs à
   récupérer** (JSON éditable, syntaxe `fields` de l'API Coupa — pré-rempli
   avec la valeur par défaut mais modifiable librement) et un bouton
@@ -113,13 +117,34 @@ Ouvre un serveur local sur `http://localhost:3000` (port configurable via
   (`src/supplierInformationFields.js`). Cliquer un champ l'ajoute au JSON du
   champ "Champs à récupérer" ci-dessus. Les champs personnalisés propres à
   votre instance n'y figurent pas — vérifiez la doc si besoin
+- **Filtres avancés** : section "+ Ajouter un filtre" pour composer des
+  conditions `champ` + `opérateur` (contains, gt, lt, in, blank...) + `valeur`,
+  combinées en ET avec `id min`/`id max` dans l'URL d'appel — plus besoin
+  d'écrire `field[operator]=valeur` à la main. Le champ se choisit dans la
+  même liste que la référence de champs ci-dessous
 - Le résultat s'affiche dans une **grille dynamique** : les colonnes sont
   déduites à la volée des clés réellement présentes dans la réponse (donc
-  elles varient selon les `fields` demandés). Une cellule contenant un objet
+  elles varient selon les `fields` demandés), avec leur libellé descriptif
+  en en-tête (nom technique en info-bulle). Une cellule contenant un objet
   ou un tableau imbriqué (ex. `supplier_information_addresses`) affiche un
   bouton `▸` : cliquer dessus navigue dans cette sous-donnée avec sa propre
   grille, et le fil d'Ariane en haut permet de remonter. Le JSON brut reste
   disponible dans un panneau repliable.
+- **Valeurs formatées pour la lecture** : booléens en Oui/Non, dates ISO en
+  format local (`fr-FR`), codes de diversité fournisseur et Incoterms
+  décodés (`src/supplierInformationEnums.js`)
+- **ID de référence résolus automatiquement** : `commodity_id`,
+  `currency_id`, `buyer_id`/`user_id`/`created_by`/`updated_by`,
+  `payment_term_id`/`payment_terms_id`, `shipping_term_id` sont affichés
+  avec leur libellé (`Nom (id)`) plutôt que l'id brut, via un appel Coupa à
+  la volée (`/api/commodities`, `/api/currencies`, `/api/users`,
+  `/api/payment_terms`, `/api/shipping_terms`) mis en cache en mémoire côté
+  serveur (`src/referenceLookup.js` — pas de base de données, juste un
+  cache qui vit le temps du process). Nécessite que le champ concerné soit
+  inclus dans "Champs à récupérer" pour avoir une valeur à résoudre.
+  D'autres ID (`tax_code_id`, `country_of_operation_id`...) ne sont pas
+  résolus : leur ressource Coupa cible n'a pas été confirmée dans la doc,
+  voir `docs/coupa-api-notes.md`
 - `/logout` déconnecte
 
 Le navigateur ne voit jamais `COUPA_ADMIN_ID`/`COUPA_ADMIN_PWD` : seul le
@@ -161,11 +186,13 @@ src/authClient.js              Récupération + cache du token OAuth2
 src/coupaApiClient.js          Appel HTTP générique avec retry
 src/supplierInformation.js     Construction des requêtes + pagination
 src/supplierInformationFields.js  Référence statique des champs (doc Coupa)
-src/webServer.js               Routes HTTP (login/logout/page/API)
+src/supplierInformationEnums.js   Enums documentés (diversités, Incoterms)
+src/referenceLookup.js         Résolution des ID de référence, cache en mémoire
+src/webServer.js               Routes HTTP (login/logout/accueil/page/API)
 src/session.js                 Sessions en mémoire (cookie HttpOnly)
 src/authGate.js                Vérification des identifiants de la page web
-src/views.js                   Pages HTML (login, page principale)
-src/supplierInformation.test.js  Tests (mock de fetch, aucun appel réseau)
+src/views.js                   Pages HTML (login, accueil, page supplier_information)
+src/*.test.js                  Tests (mock de fetch, aucun appel réseau)
 ```
 
 ## Tests

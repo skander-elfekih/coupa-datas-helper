@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { loadCoupaConfig, loadWebConfig } from './config.js';
 import { verifyCredentials } from './authGate.js';
 import { createSession, isValidSession, destroySession } from './session.js';
-import { loginPage, appPage } from './views.js';
+import { loginPage, homePage, appPage } from './views.js';
 import { coupaRequest } from './coupaApiClient.js';
 import { COUPA_MAX_PAGE_SIZE } from './supplierInformation.js';
 import { resolveReferenceLabels } from './referenceLookup.js';
@@ -131,6 +131,14 @@ export function createApp() {
       }
 
       if (req.method === 'GET' && url.pathname === '/') {
+        if (!authenticated) {
+          res.writeHead(302, { Location: '/login' });
+          return res.end();
+        }
+        return sendHtml(res, 200, homePage());
+      }
+
+      if (req.method === 'GET' && url.pathname === '/supplier-information') {
         if (!authenticated) {
           res.writeHead(302, { Location: '/login' });
           return res.end();

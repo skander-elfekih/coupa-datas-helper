@@ -284,6 +284,24 @@ const baseStyles = `
     line-height: 1;
     padding: 0.3rem 0.5rem;
   }
+
+  /* --- home menu --- */
+  .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+  .menu-card {
+    display: block;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 1.1rem;
+    text-decoration: none;
+    color: var(--text);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .menu-card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+  .menu-card h3 { margin: 0 0 0.35rem; font-size: 1rem; }
+  .menu-card p { margin: 0; font-size: 0.82rem; color: var(--text-muted); }
+  .back-link { font-size: 0.85rem; color: var(--text-muted); text-decoration: none; margin-right: 0.75rem; }
+  .back-link:hover { color: var(--accent); }
 `;
 
 export function loginPage({ error } = {}) {
@@ -313,6 +331,40 @@ export function loginPage({ error } = {}) {
 </html>`;
 }
 
+export function homePage() {
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Coupa Data Helper</title>
+<style>${baseStyles}</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="content" style="padding: 0; margin: 0; max-width: none;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h1>Coupa Data Helper</h1>
+        <form method="POST" action="/logout"><button class="btn-ghost btn-sm" type="submit">Se déconnecter</button></form>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+    <section class="panel">
+      <h2>Ressources</h2>
+      <div class="menu-grid">
+        <a class="menu-card" href="/supplier-information">
+          <h3>Supplier Information</h3>
+          <p>/api/supplier_information — fournisseurs, adresses, contacts...</p>
+        </a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>`;
+}
+
 export function appPage(coupaInstance) {
   // Safe to embed: JSON.stringify of a plain hostname, guarded against a
   // (very unlikely) "</script" sequence closing the tag early.
@@ -330,7 +382,7 @@ export function appPage(coupaInstance) {
   <header class="topbar">
     <div class="content" style="padding: 0; margin: 0; max-width: none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h1>Coupa Data Helper <span class="muted">/ supplier_information</span></h1>
+        <h1><a href="/" class="back-link">&larr; Accueil</a>Coupa Data Helper <span class="muted">/ supplier_information</span></h1>
         <form method="POST" action="/logout"><button class="btn-ghost btn-sm" type="submit">Se déconnecter</button></form>
       </div>
     </div>
