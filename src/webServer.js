@@ -3,11 +3,8 @@ import { loadCoupaConfig, loadWebConfig } from './config.js';
 import { verifyCredentials } from './authGate.js';
 import { createSession, isValidSession, destroySession } from './session.js';
 import { loginPage, appPage } from './views.js';
-import {
-  fetchSupplierInformationPage,
-  describeSupplierInformationFields,
-  DEFAULT_FIELDS,
-} from './supplierInformation.js';
+import { coupaRequest } from './coupaApiClient.js';
+import { describeSupplierInformationFields } from './supplierInformation.js';
 
 const SESSION_COOKIE = 'coupa_helper_session';
 const MAX_LIMIT = 200; // Coupa's page size cap
@@ -98,15 +95,28 @@ export function createApp() {
         if (req.method !== 'GET') return sendJson(res, 405, { error: 'Méthode non supportée.' });
         if (!authenticated) return sendJson(res, 401, { error: 'Non authentifié.' });
 
-        const from = Number(url.searchParams.get('from') ?? 1);
-        const to = Number(url.searchParams.get('to') ?? 1000);
-        const limit = Number(url.searchParams.get('limit') ?? 200);
-        const offset = Number(url.searchParams.get('offset') ?? 0);
-        const rawFields = url.searchParams.get('fields');
+        const rawUrl = url.searchParams.get('url');
+        if (!rawUrl) return sendJson(res, 400, { error: "Paramètre 'url' manquant." });
 
-        if (!Number.isFinite(from) || !Number.isFinite(to) || from < 1 || to < from) {
-          return sendJson(res, 400, { error: 'Plage d\'id invalide.' });
+        let target;
+        try {
+          target = new URL(rawUrl);
+        } catch {
+          return sendJson(res, 400, { error: "'url' n'est pas une URL valide." });
         }
+
+        // Only the path + query string are taken from the client. The host
+        // is always the configured Coupa instance, and auth is always the
+        // server-side OAuth2 client — the browser can reshape the request
+        // (extra filters, different limit/offset, even a different /api/*
+        // resource) but can never redirect it or use different credentials.
+        if (!target.pathname.startsWith('/api/')) {
+          return sendJson(res, 400, { error: "Le chemin de l'URL doit commencer par /api/." });
+        }
+
+        const limit = Number(target.searchParams.get('limit') ?? 200);
+        const offset = Number(target.searchParams.get('offset') ?? 0);
+
         if (!Number.isFinite(limit) || limit < 1 || limit > MAX_LIMIT) {
           return sendJson(res, 400, { error: `Taille de page invalide (1 à ${MAX_LIMIT}).` });
         }
@@ -114,30 +124,15 @@ export function createApp() {
           return sendJson(res, 400, { error: 'Offset invalide.' });
         }
 
-        let fields = DEFAULT_FIELDS;
-        if (rawFields) {
-          try {
-            fields = JSON.parse(rawFields);
-          } catch {
-            return sendJson(res, 400, { error: "Paramètre 'fields' invalide : JSON attendu." });
-          }
-        }
-
         try {
-          const records = await fetchSupplierInformationPage(coupaConfig, {
-            fields,
-            idGte: from,
-            idLte: to,
-            offset,
-            limit,
-          });
-          const list = Array.isArray(records) ? records : [];
+          const data = await coupaRequest(coupaConfig, target.pathname, [...target.searchParams]);
+          const isArray = Array.isArray(data);
           return sendJson(res, 200, {
-            count: list.length,
-            records: list,
+            count: isArray ? data.length : 1,
+            records: data,
             offset,
             limit,
-            hasMore: list.length === limit,
+            hasMore: isArray && data.length === limit,
           });
         } catch (err) {
           console.error(err);
@@ -150,7 +145,7 @@ export function createApp() {
           res.writeHead(302, { Location: '/login' });
           return res.end();
         }
-        return sendHtml(res, 200, appPage());
+        return sendHtml(res, 200, appPage(coupaConfig.instance));
       }
 
       sendHtml(res, 404, '<h1>404</h1>');

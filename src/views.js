@@ -79,7 +79,11 @@ export function loginPage({ error } = {}) {
 </html>`;
 }
 
-export function appPage() {
+export function appPage(coupaInstance) {
+  // Safe to embed: JSON.stringify of a plain hostname, guarded against a
+  // (very unlikely) "</script" sequence closing the tag early.
+  const instanceJson = JSON.stringify(coupaInstance).replace(/</g, '\\u003c');
+
   return `<!doctype html>
 <html lang="fr">
 <head>
@@ -104,6 +108,13 @@ export function appPage() {
     <label>Champs à récupérer (JSON, syntaxe "fields" de l'API Coupa)
       <textarea id="fields" rows="4">${escapeHtml(JSON.stringify(DEFAULT_FIELDS, null, 2))}</textarea>
     </label>
+
+    <label>URL d'appel (générée depuis les champs ci-dessus, modifiable directement)
+      <input type="text" id="callUrl">
+    </label>
+    <div class="actions">
+      <button id="resetUrlBtn" class="secondary" type="button">↻ Régénérer depuis les champs</button>
+    </div>
 
     <details>
       <summary>Découvrir les champs disponibles sur supplier_information</summary>
@@ -130,12 +141,66 @@ export function appPage() {
   </main>
 
   <script>
+    const COUPA_INSTANCE = ${instanceJson};
+
     const fetchBtn = document.getElementById('fetchBtn');
     const status = document.getElementById('status');
     const fieldsInput = document.getElementById('fields');
     const breadcrumbEl = document.getElementById('breadcrumb');
     const gridEl = document.getElementById('grid');
     const rawResult = document.getElementById('rawResult');
+    const callUrlInput = document.getElementById('callUrl');
+    const resetUrlBtn = document.getElementById('resetUrlBtn');
+    const fromInput = document.getElementById('from');
+    const toInput = document.getElementById('to');
+    const limitInput = document.getElementById('limit');
+
+    // --- URL d'appel : reflète en direct id min/max, taille de page et
+    // fields tant que l'utilisateur ne l'a pas éditée à la main. Dès qu'il y
+    // touche, elle devient la seule source de vérité (y compris pour des
+    // paramètres hors UI) jusqu'à un clic sur "Régénérer". ---
+    let urlManuallyEdited = false;
+
+    function buildCallUrl(offset) {
+      const u = new URL('https://' + COUPA_INSTANCE + '/api/supplier_information');
+      u.searchParams.set('fields', fieldsInput.value.trim());
+      u.searchParams.set('id[gt_or_eq]', fromInput.value);
+      u.searchParams.set('id[lt_or_eq]', toInput.value);
+      u.searchParams.set('offset', String(offset));
+      u.searchParams.set('limit', limitInput.value);
+      return u.toString();
+    }
+
+    function syncUrlFromFields(offset) {
+      if (urlManuallyEdited) return;
+      try {
+        JSON.parse(fieldsInput.value);
+      } catch {
+        return; // don't overwrite the preview with a broken fields JSON
+      }
+      callUrlInput.value = buildCallUrl(offset);
+    }
+
+    callUrlInput.addEventListener('input', () => { urlManuallyEdited = true; });
+    resetUrlBtn.addEventListener('click', () => {
+      urlManuallyEdited = false;
+      syncUrlFromFields(currentOffset || 0);
+    });
+    [fromInput, toInput, limitInput, fieldsInput].forEach((el) => {
+      el.addEventListener('input', () => syncUrlFromFields(currentOffset || 0));
+    });
+
+    function getEffectiveUrl(offset) {
+      if (urlManuallyEdited) {
+        const u = new URL(callUrlInput.value);
+        u.searchParams.set('offset', String(offset));
+        callUrlInput.value = u.toString();
+        return u.toString();
+      }
+      const built = buildCallUrl(offset);
+      callUrlInput.value = built;
+      return built;
+    }
 
     // --- Grille dynamique : les colonnes sont déduites à la volée des clés
     // réellement présentes dans les données reçues, et tout objet/tableau
@@ -312,18 +377,14 @@ export function appPage() {
     }
 
     async function loadPage(offset) {
-      const from = document.getElementById('from').value;
-      const to = document.getElementById('to').value;
-      const limit = document.getElementById('limit').value;
-
-      let fields;
+      let callUrl;
       try {
-        fields = JSON.parse(fieldsInput.value);
+        callUrl = getEffectiveUrl(offset);
       } catch (err) {
         status.textContent = '';
         breadcrumbEl.innerHTML = '';
         gridEl.innerHTML = '';
-        rawResult.textContent = 'Erreur : le champ "Champs à récupérer" n\\'est pas un JSON valide.';
+        rawResult.textContent = 'Erreur : URL d\\'appel invalide (' + err.message + ').';
         return;
       }
 
@@ -336,8 +397,7 @@ export function appPage() {
       rawResult.textContent = '';
 
       try {
-        const params = new URLSearchParams({ from, to, limit, offset, fields: JSON.stringify(fields) });
-        const res = await fetch('/api/supplier-information?' + params.toString());
+        const res = await fetch('/api/supplier-information?url=' + encodeURIComponent(callUrl));
         const data = await res.json();
 
         if (!res.ok) {
@@ -363,13 +423,15 @@ export function appPage() {
 
     fetchBtn.addEventListener('click', () => loadPage(0));
     prevBtn.addEventListener('click', () => {
-      const limit = Number(document.getElementById('limit').value) || 200;
+      const limit = Number(limitInput.value) || 200;
       loadPage(Math.max(0, currentOffset - limit));
     });
     nextBtn.addEventListener('click', () => {
-      const limit = Number(document.getElementById('limit').value) || 200;
+      const limit = Number(limitInput.value) || 200;
       loadPage(currentOffset + limit);
     });
+
+    syncUrlFromFields(0);
 
     const schemaBtn = document.getElementById('schemaBtn');
     const schemaStatus = document.getElementById('schemaStatus');

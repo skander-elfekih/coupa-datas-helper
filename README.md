@@ -83,12 +83,24 @@ Ouvre un serveur local sur `http://localhost:3000` (port configurable via
   récupérer** (JSON éditable, syntaxe `fields` de l'API Coupa — pré-rempli
   avec la valeur par défaut mais modifiable librement) et un bouton
   **Appeler l'API**
+- **URL d'appel visible et modifiable** : un champ affiche l'URL Coupa
+  complète qui sera appelée (`https://<instance>/api/supplier_information?
+  fields=...&id[gt_or_eq]=...`), reconstruite en direct à partir des champs
+  ci-dessus. Vous pouvez l'éditer directement — dès que vous y touchez, elle
+  devient la source de vérité utilisée pour l'appel (permet d'ajouter des
+  paramètres Coupa non exposés par l'UI, voire d'appeler un autre chemin
+  `/api/...`). Le bouton **↻ Régénérer depuis les champs** revient au mode
+  automatique. Le serveur n'utilise que le chemin et la query string de
+  cette URL : l'hôte tapé est ignoré et l'appel part toujours vers
+  `COUPA_INSTANCE` avec les vraies credentials serveur, donc éditer l'URL ne
+  permet pas de rediriger l'appel ailleurs
 - **Pagination** : chaque clic ne récupère qu'**une page** Coupa à la fois
-  (`limit`/`offset`, plafonné à 200 par Coupa), pas toute la plage `id
-  min`-`id max` d'un coup. Les boutons **Page précédente** / **Page
-  suivante** avancent/reculent d'une page ; "Page suivante" est désactivé
-  dès que la page reçue contient moins d'enregistrements que `taille de
-  page` (signe qu'il n'y en a plus après)
+  (`limit`/`offset` dans l'URL d'appel, plafonné à 200 par Coupa), pas toute
+  la plage `id min`-`id max` d'un coup. Les boutons **Page précédente** /
+  **Page suivante** avancent/reculent d'une page en ajustant `offset` (y
+  compris dans une URL éditée à la main) ; "Page suivante" est désactivé dès
+  que la page reçue contient moins d'enregistrements que `taille de page`
+  (signe qu'il n'y en a plus après)
 - **Découvrir les champs disponibles** (repliable) : envoie une requête
   `OPTIONS` authentifiée sur `/api/supplier_information` — Coupa y répond
   avec une description de la ressource (champs/associations disponibles) que
