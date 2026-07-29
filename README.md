@@ -87,6 +87,20 @@ Ouvre un serveur local sur `http://localhost:3000` (port configurable via
   Une seule entrée pour l'instant : **Supplier Information**, qui mène à
   `/supplier-information`
 
+Habillage commun à toutes les pages (`src/views.js`) :
+
+- **Icônes SVG intégrées** (aucune police d'icônes/CDN externe — pictogrammes
+  génériques dessinés à la main, `currentColor` pour s'adapter au thème)
+- **Bouton clair/sombre** en haut à droite : bascule explicite en plus du
+  suivi automatique de la préférence système, persistée dans
+  `localStorage` (clé `chd-theme`) et appliquée avant l'affichage de la page
+  (script bloquant dans `<head>`) pour éviter un flash du mauvais thème
+- **Grille façon outil pro** : barre d'outils (compteur de résultats +
+  bouton rafraîchir) et pied de page de pagination encadrant la grille comme
+  un seul panneau bordé, **en-têtes de colonnes triables** (clic pour trier
+  croissant/décroissant, avec indicateur ▲/▼) sur la recherche simple comme
+  sur le mode avancé
+
 ### 4.1 Recherche simple (`/supplier-information`)
 
 Pensée pour un utilisateur non technique : pas de JSON, pas d'URL, pas

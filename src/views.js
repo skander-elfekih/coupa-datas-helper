@@ -58,6 +58,86 @@ function escapeHtml(str) {
   }[ch]));
 }
 
+// Small generic line-icon set (no icon font/CDN — stays zero-dependency and
+// CSP-safe). Inline SVG, stroke=currentColor so icons inherit button color
+// and adapt to the current theme automatically.
+const ICON_PATHS = {
+  search: '<circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>',
+  chevronLeft: '<polyline points="15 18 9 12 15 6"></polyline>',
+  chevronRight: '<polyline points="9 18 15 12 9 6"></polyline>',
+  chevronUp: '<polyline points="18 15 12 9 6 15"></polyline>',
+  chevronDown: '<polyline points="6 9 12 15 18 9"></polyline>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>',
+  x: '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>',
+  refresh:
+    '<polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline>' +
+    '<path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>',
+  externalLink:
+    '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>' +
+    '<polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line>',
+  home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline>',
+  logOut:
+    '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>' +
+    '<polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line>',
+  sun:
+    '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line>' +
+    '<line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>' +
+    '<line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line>' +
+    '<line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>' +
+    '<line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>',
+  moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>',
+  database:
+    '<ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>' +
+    '<path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>',
+};
+
+function icon(name) {
+  const inner = ICON_PATHS[name];
+  if (!inner) return '';
+  return `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+}
+
+// Shared client-side snippets, embedded verbatim in every page's <head>/
+// <script>. Built once here (Node-side) so icon markup is escaped safely
+// via JSON.stringify instead of hand-escaping quotes inside a JS string.
+const THEME_INIT_SCRIPT =
+  "(function(){try{var t=localStorage.getItem('chd-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}})();";
+
+const THEME_TOGGLE_SCRIPT = `
+(function () {
+  var toggle = document.getElementById('themeToggle');
+  if (!toggle) return;
+  var ICON_SUN = ${JSON.stringify(icon('sun'))};
+  var ICON_MOON = ${JSON.stringify(icon('moon'))};
+  function currentTheme() {
+    var attr = document.documentElement.getAttribute('data-theme');
+    if (attr) return attr;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  function paint() {
+    toggle.innerHTML = currentTheme() === 'dark' ? ICON_SUN : ICON_MOON;
+  }
+  toggle.addEventListener('click', function () {
+    var next = currentTheme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('chd-theme', next); } catch (e) {}
+    paint();
+  });
+  paint();
+})();
+`;
+
+// Sort comparator shared by the two data grids (simple + advanced pages).
+const SORT_HELPERS_SCRIPT = `
+function compareValues(a, b) {
+  if (a === null || a === undefined) return (b === null || b === undefined) ? 0 : -1;
+  if (b === null || b === undefined) return 1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  const as = String(a), bs = String(b);
+  return as < bs ? -1 : as > bs ? 1 : 0;
+}
+`;
+
 const baseStyles = `
   :root {
     color-scheme: light dark;
@@ -92,6 +172,38 @@ const baseStyles = `
     }
   }
 
+  /* Explicit overrides (set by the theme toggle, see THEME_TOGGLE_SCRIPT).
+     Higher specificity than the media-query block above, so they win
+     regardless of OS preference in either direction. */
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0e1015;
+    --surface: #161920;
+    --surface-alt: #1d212b;
+    --border: #2a2f3a;
+    --text: #e7e9ee;
+    --text-muted: #8b93a3;
+    --accent: #5b8dfd;
+    --accent-hover: #7ea3fd;
+    --accent-tint: #1b2740;
+    --danger: #f87171;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-alt: #f0f1f4;
+    --border: #e1e3e8;
+    --text: #1a1d23;
+    --text-muted: #6b7280;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-tint: #eaf0fe;
+    --danger: #dc2626;
+    --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 6px rgba(16, 24, 40, 0.06);
+  }
+
   * { box-sizing: border-box; }
 
   body {
@@ -113,7 +225,7 @@ const baseStyles = `
   label { display: block; margin-bottom: 0.9rem; font-size: 0.85rem; color: var(--text-muted); }
   label > span.field-title { display: block; margin-bottom: 0.3rem; color: var(--text); font-weight: 500; }
 
-  input, textarea {
+  input, textarea, select {
     display: block;
     width: 100%;
     padding: 0.55rem 0.7rem;
@@ -127,7 +239,7 @@ const baseStyles = `
     border-radius: var(--radius-sm);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
-  input:focus, textarea:focus {
+  input:focus, textarea:focus, select:focus {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-tint);
@@ -142,10 +254,15 @@ const baseStyles = `
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
     transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
   }
   button:disabled { opacity: 0.45; cursor: not-allowed; }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .icon { flex-shrink: 0; }
 
   .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   .btn-primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
@@ -154,6 +271,20 @@ const baseStyles = `
   .btn-ghost:hover:not(:disabled) { background: var(--surface-alt); }
 
   .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.8rem; }
+
+  .icon-btn {
+    padding: 0;
+    width: 2.15rem;
+    height: 2.15rem;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .icon-btn:hover:not(:disabled) { background: var(--surface-alt); color: var(--text); }
+
+  .topbar-actions { display: flex; align-items: center; gap: 0.5rem; }
 
   .error-text { color: var(--danger); font-size: 0.85rem; }
 
@@ -208,7 +339,34 @@ const baseStyles = `
     margin: 0;
   }
 
-  #status { font-size: 0.85rem; color: var(--text-muted); margin: 0.75rem 0 0.5rem; min-height: 1.1rem; }
+  /* --- data panel: toolbar + grid + footer as one bordered unit --- */
+  .data-panel {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .grid-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 0.85rem;
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.82rem;
+  }
+  .grid-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface-alt);
+    border-top: 1px solid var(--border);
+    font-size: 0.82rem;
+  }
+  #status { font-size: 0.85rem; color: var(--text-muted); margin: 0; min-height: 1.1rem; }
 
   details { margin-top: 0.5rem; }
   details + details { margin-top: 1rem; }
@@ -242,7 +400,7 @@ const baseStyles = `
   #breadcrumb .sep { color: var(--text-muted); opacity: 0.6; font-size: 0.8rem; }
 
   /* --- grid --- */
-  #grid { overflow: auto; max-height: 55vh; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+  #grid { overflow: auto; max-height: 55vh; background: var(--surface); }
   #grid table { border-collapse: collapse; width: 100%; font-size: 0.83rem; }
   #grid th, #grid td {
     border-bottom: 1px solid var(--border);
@@ -263,7 +421,11 @@ const baseStyles = `
     font-size: 0.72rem;
     letter-spacing: 0.04em;
     z-index: 1;
+    box-shadow: inset 0 -1px 0 var(--border);
   }
+  #grid th.sortable { cursor: pointer; user-select: none; }
+  #grid th.sortable:hover { color: var(--text); }
+  #grid th .sort-icon { display: inline-flex; vertical-align: -3px; margin-left: 0.2rem; opacity: 0.8; }
   #grid tbody tr:nth-child(even) { background: color-mix(in srgb, var(--surface-alt) 45%, transparent); }
   #grid tbody tr:hover { background: var(--accent-tint); }
   #grid button.drill {
@@ -329,9 +491,28 @@ const baseStyles = `
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
   .menu-card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
+  .menu-card-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 999px;
+    background: var(--accent-tint);
+    color: var(--accent);
+    margin-bottom: 0.6rem;
+  }
   .menu-card h3 { margin: 0 0 0.35rem; font-size: 1rem; }
   .menu-card p { margin: 0; font-size: 0.82rem; color: var(--text-muted); }
-  .back-link { font-size: 0.85rem; color: var(--text-muted); text-decoration: none; margin-right: 0.75rem; }
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    text-decoration: none;
+    margin-right: 0.9rem;
+  }
   .back-link:hover { color: var(--accent); }
 `;
 
@@ -343,9 +524,11 @@ export function loginPage({ error } = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Coupa Data Helper — Connexion</title>
 <style>${baseStyles}</style>
+<script>${THEME_INIT_SCRIPT}</script>
 </head>
 <body class="narrow">
-  <main class="auth-card">
+  <main class="auth-card" style="position: relative;">
+    <button id="themeToggle" class="icon-btn" type="button" title="Changer de thème" aria-label="Changer de thème" style="position: absolute; top: 1.2rem; right: 1.2rem;"></button>
     <h1>Coupa Data Helper</h1>
     ${error ? `<p class="error-text">${escapeHtml(error)}</p>` : ''}
     <form method="POST" action="/login">
@@ -358,6 +541,7 @@ export function loginPage({ error } = {}) {
       <button class="btn-primary" type="submit" style="width: 100%;">Se connecter</button>
     </form>
   </main>
+  <script>${THEME_TOGGLE_SCRIPT}</script>
 </body>
 </html>`;
 }
@@ -370,13 +554,17 @@ export function homePage() {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Coupa Data Helper</title>
 <style>${baseStyles}</style>
+<script>${THEME_INIT_SCRIPT}</script>
 </head>
 <body>
   <header class="topbar">
     <div class="content" style="padding: 0; margin: 0; max-width: none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
         <h1>Coupa Data Helper</h1>
-        <form method="POST" action="/logout"><button class="btn-ghost btn-sm" type="submit">Se déconnecter</button></form>
+        <div class="topbar-actions">
+          <button id="themeToggle" class="icon-btn" type="button" title="Changer de thème" aria-label="Changer de thème"></button>
+          <form method="POST" action="/logout"><button class="btn-ghost btn-sm" type="submit">${icon('logOut')} Se déconnecter</button></form>
+        </div>
       </div>
     </div>
   </header>
@@ -386,12 +574,14 @@ export function homePage() {
       <h2>Ressources</h2>
       <div class="menu-grid">
         <a class="menu-card" href="/supplier-information">
+          <span class="menu-card-icon">${icon('database')}</span>
           <h3>Supplier Information</h3>
           <p>/api/supplier_information — fournisseurs, adresses, contacts...</p>
         </a>
       </div>
     </section>
   </main>
+  <script>${THEME_TOGGLE_SCRIPT}</script>
 </body>
 </html>`;
 }
@@ -420,13 +610,17 @@ export function simpleSupplierPage(coupaInstance) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Coupa Data Helper — Fournisseurs</title>
 <style>${baseStyles}</style>
+<script>${THEME_INIT_SCRIPT}</script>
 </head>
 <body>
   <header class="topbar">
     <div class="content" style="padding: 0; margin: 0; max-width: none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <h1><a href="/" class="back-link">&larr; Accueil</a>Rechercher un fournisseur</h1>
-        <form method="POST" action="/logout"><button class="btn-ghost btn-sm" type="submit">Se déconnecter</button></form>
+        <h1><a href="/" class="back-link">${icon('home')} Accueil</a>Rechercher un fournisseur</h1>
+        <div class="topbar-actions">
+          <button id="themeToggle" class="icon-btn" type="button" title="Changer de thème" aria-label="Changer de thème"></button>
+          <form method="POST" action="/logout"><button class="btn-ghost btn-sm" type="submit">${icon('logOut')} Se déconnecter</button></form>
+        </div>
       </div>
     </div>
   </header>
@@ -445,17 +639,25 @@ export function simpleSupplierPage(coupaInstance) {
       </div>
 
       <div class="actions">
-        <button id="searchBtn" class="btn-primary" type="button">Rechercher</button>
-        <button id="prevBtn" class="btn-ghost" type="button" disabled>&lsaquo; Précédent</button>
-        <button id="nextBtn" class="btn-ghost" type="button" disabled>Suivant &rsaquo;</button>
+        <button id="searchBtn" class="btn-primary" type="button">${icon('search')} Rechercher</button>
       </div>
 
-      <p id="status"></p>
-      <div id="grid"></div>
+      <div class="data-panel">
+        <div class="grid-toolbar">
+          <span id="status"></span>
+          <button id="refreshBtn" class="icon-btn" type="button" title="Rafraîchir" aria-label="Rafraîchir">${icon('refresh')}</button>
+        </div>
+        <div id="grid"></div>
+        <div class="grid-footer">
+          <button id="prevBtn" class="btn-ghost btn-sm" type="button" disabled>${icon('chevronLeft')} Précédent</button>
+          <span id="pageInfo" class="muted"></span>
+          <button id="nextBtn" class="btn-ghost btn-sm" type="button" disabled>Suivant ${icon('chevronRight')}</button>
+        </div>
+      </div>
 
       <p class="field-ref-hint" style="margin-top: 1rem;">
         Besoin de plus de contrôle (autres champs, filtres avancés) ?
-        <a href="/supplier-information/advanced">Mode avancé →</a>
+        <a href="/supplier-information/advanced">${icon('externalLink')} Mode avancé</a>
       </p>
     </section>
   </main>
@@ -467,9 +669,13 @@ export function simpleSupplierPage(coupaInstance) {
     const FIELD_LABELS = ${fieldLabelsJson};
     const FIELD_ENUMS = ${fieldEnumsJson};
 
+    ${SORT_HELPERS_SCRIPT}
+
     const status = document.getElementById('status');
+    const pageInfo = document.getElementById('pageInfo');
     const gridEl = document.getElementById('grid');
     const searchBtn = document.getElementById('searchBtn');
+    const refreshBtn = document.getElementById('refreshBtn');
     const prevBtn = document.getElementById('prevBtn');
     const nextBtn = document.getElementById('nextBtn');
     const qName = document.getElementById('qName');
@@ -509,7 +715,13 @@ export function simpleSupplierPage(coupaInstance) {
       return String(value);
     }
 
-    function renderTable(records) {
+    let currentRecords = [];
+    let sortState = { col: null, dir: 1 };
+    const ICON_SORT_UP = ${JSON.stringify(icon('chevronUp'))};
+    const ICON_SORT_DOWN = ${JSON.stringify(icon('chevronDown'))};
+
+    function renderTable() {
+      const records = currentRecords;
       gridEl.innerHTML = '';
 
       if (!Array.isArray(records) || records.length === 0) {
@@ -532,8 +744,26 @@ export function simpleSupplierPage(coupaInstance) {
       const headRow = document.createElement('tr');
       columns.forEach((col) => {
         const th = document.createElement('th');
-        th.textContent = columnLabel(col);
+        th.className = 'sortable';
         th.title = col;
+        const label = document.createElement('span');
+        label.textContent = columnLabel(col);
+        th.appendChild(label);
+        if (sortState.col === col) {
+          const span = document.createElement('span');
+          span.className = 'sort-icon';
+          span.innerHTML = sortState.dir === 1 ? ICON_SORT_UP : ICON_SORT_DOWN;
+          th.appendChild(span);
+        }
+        th.addEventListener('click', () => {
+          sortState = sortState.col === col ? { col, dir: sortState.dir * -1 } : { col, dir: 1 };
+          currentRecords.sort((a, b) => {
+            const av = isPlainObject(a) ? a[col] : undefined;
+            const bv = isPlainObject(b) ? b[col] : undefined;
+            return compareValues(av, bv) * sortState.dir;
+          });
+          renderTable();
+        });
         headRow.appendChild(th);
       });
       thead.appendChild(headRow);
@@ -580,6 +810,7 @@ export function simpleSupplierPage(coupaInstance) {
       prevBtn.disabled = true;
       nextBtn.disabled = true;
       status.textContent = 'Recherche en cours...';
+      pageInfo.textContent = '';
       gridEl.innerHTML = '';
 
       try {
@@ -594,9 +825,12 @@ export function simpleSupplierPage(coupaInstance) {
         currentOffset = data.offset;
         currentHasMore = data.hasMore;
         currentRefs = data.refs || {};
+        currentRecords = Array.isArray(data.records) ? data.records : [];
+        sortState = { col: null, dir: 1 };
 
-        status.textContent = data.count + ' fournisseur(s) trouvé(s).';
-        renderTable(data.records);
+        status.textContent = data.count + ' fournisseur(s) trouvé(s)';
+        pageInfo.textContent = data.count > 0 ? (data.offset + 1) + '–' + (data.offset + data.count) : '';
+        renderTable();
       } catch (err) {
         status.textContent = '';
         const p = document.createElement('p');
@@ -611,6 +845,7 @@ export function simpleSupplierPage(coupaInstance) {
     }
 
     searchBtn.addEventListener('click', () => search(0));
+    refreshBtn.addEventListener('click', () => search(currentOffset));
     prevBtn.addEventListener('click', () => search(Math.max(0, currentOffset - PAGE_SIZE)));
     nextBtn.addEventListener('click', () => search(currentOffset + PAGE_SIZE));
     [qName, qNumber].forEach((el) => {
@@ -621,6 +856,7 @@ export function simpleSupplierPage(coupaInstance) {
 
     search(0);
   </script>
+  <script>${THEME_TOGGLE_SCRIPT}</script>
 </body>
 </html>`;
 }
@@ -637,17 +873,21 @@ export function appPage(coupaInstance) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Coupa Data Helper</title>
 <style>${baseStyles}</style>
+<script>${THEME_INIT_SCRIPT}</script>
 </head>
 <body>
   <header class="topbar">
     <div class="content" style="padding: 0; margin: 0; max-width: none;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
         <h1>
-          <a href="/" class="back-link">&larr; Accueil</a>
-          <a href="/supplier-information" class="back-link">Recherche simple</a>
+          <a href="/" class="back-link">${icon('home')} Accueil</a>
+          <a href="/supplier-information" class="back-link">${icon('chevronLeft')} Recherche simple</a>
           supplier_information <span class="muted">— mode avancé</span>
         </h1>
-        <form method="POST" action="/logout"><button class="btn-ghost btn-sm" type="submit">Se déconnecter</button></form>
+        <div class="topbar-actions">
+          <button id="themeToggle" class="icon-btn" type="button" title="Changer de thème" aria-label="Changer de thème"></button>
+          <form method="POST" action="/logout"><button class="btn-ghost btn-sm" type="submit">${icon('logOut')} Se déconnecter</button></form>
+        </div>
       </div>
     </div>
   </header>
@@ -665,7 +905,7 @@ export function appPage(coupaInstance) {
       <div class="filters-block">
         <span class="field-title">Filtres avancés (combinés en ET)</span>
         <div id="filterRows"></div>
-        <button id="addFilterBtn" class="btn-ghost btn-sm" type="button">+ Ajouter un filtre</button>
+        <button id="addFilterBtn" class="btn-ghost btn-sm" type="button">${icon('plus')} Ajouter un filtre</button>
       </div>
 
       <label><span class="field-title">Champs à récupérer (JSON, syntaxe "fields" de l'API Coupa)</span>
@@ -676,7 +916,7 @@ export function appPage(coupaInstance) {
         <input type="text" id="callUrl">
       </label>
       <div class="actions actions-tight">
-        <button id="resetUrlBtn" class="btn-ghost btn-sm" type="button">↻ Régénérer depuis les champs</button>
+        <button id="resetUrlBtn" class="btn-ghost btn-sm" type="button">${icon('refresh')} Régénérer depuis les champs</button>
       </div>
 
       <details>
@@ -691,7 +931,7 @@ export function appPage(coupaInstance) {
             <thead><tr><th>Champ</th><th>Description</th></tr></thead>
             <tbody>
               ${SUPPLIER_INFORMATION_FIELDS.map(
-                (f) => `<tr><td><button type="button" class="field-add" data-field="${escapeHtml(f.name)}">+ ${escapeHtml(f.name)}</button></td><td>${escapeHtml(f.description)}</td></tr>`
+                (f) => `<tr><td><button type="button" class="field-add" data-field="${escapeHtml(f.name)}">${icon('plus')} ${escapeHtml(f.name)}</button></td><td>${escapeHtml(f.description)}</td></tr>`
               ).join('')}
             </tbody>
           </table>
@@ -701,17 +941,25 @@ export function appPage(coupaInstance) {
       <hr class="sep-line">
 
       <div class="actions">
-        <button id="fetchBtn" class="btn-primary" type="button">Appeler l'API</button>
-        <button id="prevBtn" class="btn-ghost" type="button" disabled>&larr; Page précédente</button>
-        <button id="nextBtn" class="btn-ghost" type="button" disabled>Page suivante &rarr;</button>
+        <button id="fetchBtn" class="btn-primary" type="button">${icon('search')} Appeler l'API</button>
       </div>
     </section>
 
     <section class="panel">
       <h2>Résultat</h2>
-      <p id="status"></p>
       <nav id="breadcrumb"></nav>
-      <div id="grid"></div>
+      <div class="data-panel">
+        <div class="grid-toolbar">
+          <span id="status"></span>
+          <button id="refreshBtn" class="icon-btn" type="button" title="Rafraîchir" aria-label="Rafraîchir">${icon('refresh')}</button>
+        </div>
+        <div id="grid"></div>
+        <div class="grid-footer">
+          <button id="prevBtn" class="btn-ghost btn-sm" type="button" disabled>${icon('chevronLeft')} Page précédente</button>
+          <span id="pageInfo" class="muted"></span>
+          <button id="nextBtn" class="btn-ghost btn-sm" type="button" disabled>Page suivante ${icon('chevronRight')}</button>
+        </div>
+      </div>
       <details>
         <summary>JSON brut</summary>
         <pre id="rawResult"></pre>
@@ -727,8 +975,12 @@ export function appPage(coupaInstance) {
     const FIELD_ENUMS = ${JSON.stringify(FIELD_ENUMS)};
     const FILTER_OPERATORS = ${JSON.stringify(FILTER_OPERATORS)};
 
+    ${SORT_HELPERS_SCRIPT}
+
     const fetchBtn = document.getElementById('fetchBtn');
     const status = document.getElementById('status');
+    const pageInfo = document.getElementById('pageInfo');
+    const refreshBtn = document.getElementById('refreshBtn');
     const fieldsInput = document.getElementById('fields');
     const breadcrumbEl = document.getElementById('breadcrumb');
     const gridEl = document.getElementById('grid');
@@ -759,7 +1011,7 @@ export function appPage(coupaInstance) {
         '<select class="filter-field">' + fieldOptionsHtml() + '</select>' +
         '<select class="filter-op">' + operatorOptionsHtml() + '</select>' +
         '<input class="filter-value" type="text" placeholder="valeur">' +
-        '<button type="button" class="filter-remove" title="Retirer ce filtre">\\u00d7</button>';
+        '<button type="button" class="filter-remove" title="Retirer ce filtre">${icon('x')}</button>';
       return row;
     }
 
@@ -840,6 +1092,9 @@ export function appPage(coupaInstance) {
     // imbriqué se navigue en cliquant dessus (empilé dans navStack). ---
     let navStack = [];
     let currentRefs = {};
+    let sortState = { col: null, dir: 1 };
+    const ICON_SORT_UP = ${JSON.stringify(icon('chevronUp'))};
+    const ICON_SORT_DOWN = ${JSON.stringify(icon('chevronDown'))};
 
     function isPlainObject(v) {
       return v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -929,8 +1184,26 @@ export function appPage(coupaInstance) {
       const headRow = document.createElement('tr');
       columns.forEach((col) => {
         const th = document.createElement('th');
-        th.textContent = columnLabel(col);
+        th.className = 'sortable';
         th.title = col;
+        const label = document.createElement('span');
+        label.textContent = columnLabel(col);
+        th.appendChild(label);
+        if (sortState.col === col) {
+          const span = document.createElement('span');
+          span.className = 'sort-icon';
+          span.innerHTML = sortState.dir === 1 ? ICON_SORT_UP : ICON_SORT_DOWN;
+          th.appendChild(span);
+        }
+        th.addEventListener('click', () => {
+          sortState = sortState.col === col ? { col, dir: sortState.dir * -1 } : { col, dir: 1 };
+          items.sort((a, b) => {
+            const av = isPlainObject(a) ? a[col] : undefined;
+            const bv = isPlainObject(b) ? b[col] : undefined;
+            return compareValues(av, bv) * sortState.dir;
+          });
+          rerenderGridOnly();
+        });
         headRow.appendChild(th);
       });
       thead.appendChild(headRow);
@@ -1018,10 +1291,19 @@ export function appPage(coupaInstance) {
       });
     }
 
-    function renderCurrent() {
-      renderBreadcrumb();
+    // Re-renders the grid only (no breadcrumb rebuild, no sort reset) — used
+    // after clicking a column header to sort, so the current sort sticks.
+    function rerenderGridOnly() {
       gridEl.innerHTML = '';
       gridEl.appendChild(renderValue(navStack[navStack.length - 1].data));
+    }
+
+    // Full re-render for actual navigation (drill-down, breadcrumb, fresh
+    // fetch): resets sorting since the columns/rows are a different dataset.
+    function renderCurrent() {
+      sortState = { col: null, dir: 1 };
+      renderBreadcrumb();
+      rerenderGridOnly();
     }
 
     const prevBtn = document.getElementById('prevBtn');
@@ -1051,6 +1333,7 @@ export function appPage(coupaInstance) {
       prevBtn.disabled = true;
       nextBtn.disabled = true;
       status.textContent = 'Appel de l\\'API en cours...';
+      pageInfo.textContent = '';
       breadcrumbEl.innerHTML = '';
       gridEl.innerHTML = '';
       rawResult.textContent = '';
@@ -1067,7 +1350,8 @@ export function appPage(coupaInstance) {
         currentHasMore = data.hasMore;
         currentRefs = data.refs || {};
 
-        status.textContent = data.count + ' enregistrement(s) (offset ' + data.offset + ').';
+        status.textContent = data.count + ' enregistrement(s)';
+        pageInfo.textContent = data.count > 0 ? (data.offset + 1) + '–' + (data.offset + data.count) : '';
         rawResult.textContent = JSON.stringify(data.records, null, 2);
         navStack = [{ label: 'Résultats (offset ' + data.offset + ', ' + data.count + ')', data: data.records }];
         renderCurrent();
@@ -1082,6 +1366,7 @@ export function appPage(coupaInstance) {
     }
 
     fetchBtn.addEventListener('click', () => loadPage(0));
+    refreshBtn.addEventListener('click', () => loadPage(currentOffset));
     prevBtn.addEventListener('click', () => {
       const limit = Number(limitInput.value) || MAX_PAGE_SIZE;
       loadPage(Math.max(0, currentOffset - limit));
@@ -1117,6 +1402,7 @@ export function appPage(coupaInstance) {
       }
     });
   </script>
+  <script>${THEME_TOGGLE_SCRIPT}</script>
 </body>
 </html>`;
 }
